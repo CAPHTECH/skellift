@@ -11,9 +11,10 @@
     .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 20px; border-bottom: 1px solid var(--border); background: #09101f; }
     .brand { font-weight: 800; font-size: 16px; }
     .brand span { color: var(--accent); }
-    nav { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12.5px; }
+    nav { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12.5px; align-items: center; }
     nav a { color: #cbd5e1; text-decoration: none; }
     nav a:hover, nav a.active { color: var(--accent); }
+    button.lang-btn { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--accent); font-size: 11.5px; font-weight: 700; }
     .main { max-width: 1280px; margin: 16px auto; padding: 0 16px; display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr); gap: 16px; align-items: start; }
     @media (max-width: 900px) { .main { grid-template-columns: 1fr; } }
     .stage { position: relative; width: 100%; aspect-ratio: 16 / 10; background: #030712; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
@@ -45,35 +46,36 @@
   <header class="topbar">
     <div class="brand">Skel<span>Lift</span> // REP STUDIO</div>
     <nav>
-      <a href="./index.html">Overview</a>
+      <a href="./index.html" data-i18n="nav_overview">Overview</a>
       <a href="./neon_slash.html">NEON SLASH</a>
       <a href="./aura_flow.html">AURA FLOW</a>
       <a href="./rep_studio.html" class="active">REP STUDIO</a>
       <a href="./privacy_avatar.html">PRIVACY AVATAR</a>
-      <a href="./studio.html">Studio</a>
-      <a href="./bench.html">Bench</a>
+      <a href="./studio.html" data-i18n="nav_studio">Studio</a>
+      <a href="./bench.html" data-i18n="nav_bench">Bench</a>
+      <button id="btnLang" class="lang-btn" type="button">日本語</button>
     </nav>
   </header>
 
   <main class="main">
     <div>
       <div class="controls">
-        <button id="btnCam" class="primary">Start Camera</button>
-        <button id="btnDemo">Play Demo Motion</button>
-        <button id="btnStop">Stop</button>
+        <button id="btnCam" class="primary" data-i18n="btn_cam">Start Camera</button>
+        <button id="btnDemo" data-i18n="btn_demo">Play Demo Motion</button>
+        <button id="btnStop" data-i18n="btn_stop">Stop</button>
         <select id="selEx">
-          <option value="arm_raise" selected>Exercise: Arm Raise (Seated OK)</option>
-          <option value="squat">Exercise: Squat (Full Body)</option>
-          <option value="jumping_jack">Exercise: Jumping Jack (Full Body)</option>
+          <option value="arm_raise" selected data-i18n="ex_arm">Exercise: Arm Raise (Seated OK)</option>
+          <option value="squat" data-i18n="ex_squat">Exercise: Squat (Full Body)</option>
+          <option value="jumping_jack" data-i18n="ex_jack">Exercise: Jumping Jack (Full Body)</option>
         </select>
-        <button id="btnReset">Reset</button>
-        <button id="btnCsv">Export CSV</button>
+        <button id="btnReset" data-i18n="btn_reset">Reset</button>
+        <button id="btnCsv" data-i18n="btn_csv">Export CSV</button>
       </div>
       <div class="stage">
         <video id="video" autoplay playsinline muted></video>
         <canvas id="hud" width="960" height="600"></canvas>
       </div>
-      <div id="status">Idle — tracks rep counts, range of motion, and tempo locally via WebGPU.</div>
+      <div id="status" data-i18n="status_idle">Idle — tracks rep counts, range of motion, and tempo locally via WebGPU.</div>
     </div>
 
     <aside class="panel">
@@ -90,35 +92,85 @@
             </div>
           </div>
           <div class="stat-grid">
-            <div class="stat"><div class="stat-l">Phase</div><div id="mPhase" class="stat-v">-</div></div>
-            <div class="stat"><div class="stat-l">Tempo</div><div id="mRpm" class="stat-v">0.0 /m</div></div>
-            <div class="stat"><div class="stat-l">Joint Angle</div><div id="mDeg" class="stat-v">-</div></div>
+            <div class="stat"><div class="stat-l" data-i18n="lbl_phase">Phase</div><div id="mPhase" class="stat-v">-</div></div>
+            <div class="stat"><div class="stat-l" data-i18n="lbl_tempo">Tempo</div><div id="mRpm" class="stat-v">0.0 /m</div></div>
+            <div class="stat"><div class="stat-l" data-i18n="lbl_angle">Joint Angle</div><div id="mDeg" class="stat-v">-</div></div>
             <div class="stat"><div class="stat-l">FPS / GPU</div><div id="mPerf" class="stat-v" style="font-size:15px;">-</div></div>
           </div>
         </div>
         <div style="margin-top:14px;display:flex;justify-content:space-between;font-size:12px;color:var(--muted);">
-          <span>Range of Motion (Progress)</span>
+          <span data-i18n="lbl_rom">Range of Motion (Progress)</span>
           <span id="mPct">0%</span>
         </div>
         <div class="rom-bar"><div id="romFill" class="rom-fill"></div></div>
       </div>
 
       <div class="card">
-        <div style="font-size:13px;font-weight:700;margin-bottom:8px;">Session History (ROM Degrees per Rep)</div>
+        <div style="font-size:13px;font-weight:700;margin-bottom:8px;" data-i18n="lbl_history">Session History (ROM Degrees per Rep)</div>
         <canvas id="spark" width="420" height="90"></canvas>
       </div>
 
       <div class="card" style="font-size:12.5px;color:var(--muted);line-height:1.6;">
-        <strong style="color:var(--text);">B2B Use Case Preview</strong><br />
-        Reference HUD component for fitness and sports-motion web apps. All inference runs locally via WebGPU with zero video upload.
+        <strong style="color:var(--text);" data-i18n="b2b_title">B2B Use Case Preview</strong><br />
+        <span data-i18n="b2b_body">Reference HUD component for fitness and sports-motion web apps. All inference runs locally via WebGPU with zero video upload.</span>
       </div>
     </aside>
   </main>
 
-  <footer>Developer UI showcase. Outputs geometric joint angles only — not a medical device and not medical advice.</footer>
+  <footer data-i18n="footer">Developer UI showcase. Outputs geometric joint angles only — not a medical device and not medical advice.</footer>
 
   <script type="module">
     import { createShowcaseController, createRepCounter, createSynthAudio, COCO_SKELETON_EDGES } from './showcase_common.js';
+    import { initShowcaseI18n } from './i18n.js';
+
+    initShowcaseI18n({
+      en: {
+        __title: 'REP STUDIO — SkelLift Motion & Rep Counter HUD',
+        nav_overview: 'Overview',
+        nav_studio: 'Studio',
+        nav_bench: 'Bench',
+        btn_cam: 'Start Camera',
+        btn_demo: 'Play Demo Motion',
+        btn_stop: 'Stop',
+        ex_arm: 'Exercise: Arm Raise (Seated OK)',
+        ex_squat: 'Exercise: Squat (Full Body)',
+        ex_jack: 'Exercise: Jumping Jack (Full Body)',
+        btn_reset: 'Reset',
+        btn_csv: 'Export CSV',
+        status_idle: 'Idle — tracks rep counts, range of motion, and tempo locally via WebGPU.',
+        lbl_phase: 'Phase',
+        lbl_tempo: 'Tempo',
+        lbl_angle: 'Joint Angle',
+        lbl_rom: 'Range of Motion (Progress)',
+        lbl_history: 'Session History (ROM Degrees per Rep)',
+        b2b_title: 'B2B Use Case Preview',
+        b2b_body: 'Reference HUD component for fitness and sports-motion web apps. All inference runs locally via WebGPU with zero video upload.',
+        footer: 'Developer UI showcase. Outputs geometric joint angles only — not a medical device and not medical advice.',
+      },
+      ja: {
+        __title: 'REP STUDIO — SkelLift モーション＆回数カウント HUD',
+        nav_overview: '概要',
+        nav_studio: 'スタジオ',
+        nav_bench: '計測',
+        btn_cam: 'カメラ開始',
+        btn_demo: 'デモ動作を再生',
+        btn_stop: '停止',
+        ex_arm: '種目: アームレイズ（座ったまま可）',
+        ex_squat: '種目: スクワット（全身）',
+        ex_jack: '種目: ジャンピングジャック（全身）',
+        btn_reset: 'リセット',
+        btn_csv: 'CSV 出力',
+        status_idle: '待機中 — WebGPU 上で回数・可動レンジ・テンポをローカル計測します。',
+        lbl_phase: 'フェーズ',
+        lbl_tempo: 'テンポ',
+        lbl_angle: '関節角度',
+        lbl_rom: '可動レンジ（進捗）',
+        lbl_history: 'セッション履歴（各回の可動角度）',
+        b2b_title: 'B2B 活用イメージ',
+        b2b_body: 'フィットネス・スポーツ動作計測 Web アプリ向け HUD リファレンスです。映像送信なしで全推論をローカル実行します。',
+        footer: '開発者向け UI ショーケースです。幾何学的な関節角度のみを出力し、医療機器・医療助言ではありません。',
+      },
+    }, { toggleBtnEl: document.getElementById('btnLang') });
 
     const video = document.getElementById('video');
     const canvas = document.getElementById('hud');

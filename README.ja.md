@@ -1,10 +1,10 @@
 # SkelLift — Client-Side WebGPU 2D+3D Pose Estimation SDK
 
-**[English README](README.md) | [ライブデモ (GitHub Pages)](https://caphtech.github.io/skellift/) | [v0.1.0-preview Release](https://github.com/CAPHTECH/skellift/releases/tag/v0.1.0-preview)**
+**[English README](README.md) | [ライブデモ (日本語)](https://caphtech.github.io/skellift/demo/index.ja.html) | [Live Demo (EN)](https://caphtech.github.io/skellift/demo/index.html) | [v0.1.0-preview Release](https://github.com/CAPHTECH/skellift/releases/tag/v0.1.0-preview)**
 
 Copyright (c) 2026 **CAPH TECH Inc.**
 
-ブラウザ上でカメラ映像を外部送信せず、**Rust/WASM + WGSL Compute Shader** で **人物検出（`KineDet-nano`）→ 2D 姿勢推定 → 0.25 ms 3D リフティング（`KineLift-3D`, 契約者限定）** を実行するクライアントサイド WebGPU SDK です。
+ブラウザ上でカメラ映像を外部送信せず、**Rust/WASM + WGSL Compute Shader** で **人物検出（`KineDet-nano`）→ 2D 姿勢推定 → 0.25 ms 3D リフティング（`KineLift-3D`）** を実行するクライアントサイド WebGPU SDK です。
 
 - **Chrome / Edge**: `GPUDevice.importExternalTexture()` によるゼロコピー GPU 推論
 - **iPhone Safari (WebGPU)**: WebKit の外部テクスチャ不具合を回避する自動 `canvas-rgba` 経路内蔵（`sdk/index.js`）
@@ -33,7 +33,7 @@ Copyright (c) 2026 **CAPH TECH Inc.**
 | iPhone Air (Safari WASM CPU) | KineLift-3D** (850 KB, 30t) | 0.25 ms | — | **4,071.7 FPS** |
 | iPhone Air (Safari WebGPU, 60s 連続ソーク) | v2 構成* (256×320) + KineLift-3D**（3,383f / 無停止） | 17.72 ms (p95 23.84 ms) | 15.46 → 23.42 ms | **56.4 FPS 平均**（0–30s: 61.0–61.7 / 熱ダレ後 50–60s: **40.8 FPS**） |
 
-> \* `v2` は社内ベンチ専用（非配布）。商用 `v2.1` は同一構成で学習中。 \*\* `KineLift-3D` は契約者限定（公開プレビュー非同梱）。
+> \* `v2` は社内ベンチ専用（非配布）。商用 `v2.1` は同一構成で学習中。 \*\* `KineLift-3D` は公開 PolyForm NC プレビュー同梱（商用本番利用には商用 EULA が必要）。
 
 ## ライセンス分離設計
 

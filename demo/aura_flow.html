@@ -11,9 +11,10 @@
     .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 18px; border-bottom: 1px solid var(--border); background: rgba(3, 6, 15, 0.94); }
     .brand { font-weight: 800; font-size: 16px; }
     .brand span { color: var(--accent); }
-    nav { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12.5px; }
+    nav { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12.5px; align-items: center; }
     nav a { color: #cbd5e1; text-decoration: none; }
     nav a:hover, nav a.active { color: var(--accent); }
+    button.lang-btn { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: #0f172a; color: var(--accent); font-size: 11.5px; font-weight: 700; }
     .stage-wrap { position: relative; width: 100%; max-width: 1280px; height: min(74vh, 720px); min-height: 400px; margin: 12px auto; border-radius: 16px; overflow: hidden; border: 1px solid rgba(45,212,191,0.3); background: #02040a; }
     video, canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     video { transform: scaleX(-1); opacity: 0; transition: opacity 0.3s ease; }
@@ -29,13 +30,14 @@
   <header class="topbar">
     <div class="brand">Skel<span>Lift</span> // AURA FLOW</div>
     <nav>
-      <a href="./index.html">Overview</a>
+      <a href="./index.html" data-i18n="nav_overview">Overview</a>
       <a href="./neon_slash.html">NEON SLASH</a>
       <a href="./aura_flow.html" class="active">AURA FLOW</a>
       <a href="./rep_studio.html">REP STUDIO</a>
       <a href="./privacy_avatar.html">PRIVACY AVATAR</a>
-      <a href="./studio.html">Studio</a>
-      <a href="./bench.html">Bench</a>
+      <a href="./studio.html" data-i18n="nav_studio">Studio</a>
+      <a href="./bench.html" data-i18n="nav_bench">Bench</a>
+      <button id="btnLang" class="lang-btn" type="button">日本語</button>
     </nav>
   </header>
 
@@ -46,33 +48,89 @@
   </div>
 
   <div class="controls">
-    <button id="btnCam" class="primary">Start Camera</button>
-    <button id="btnDemo">Play Demo Motion</button>
-    <button id="btnStop">Stop</button>
+    <button id="btnCam" class="primary" data-i18n="btn_cam">Start Camera</button>
+    <button id="btnDemo" data-i18n="btn_demo">Play Demo Motion</button>
+    <button id="btnStop" data-i18n="btn_stop">Stop</button>
     <select id="selPalette">
-      <option value="aurora" selected>Palette: Aurora</option>
-      <option value="solar">Palette: Solar</option>
-      <option value="biolum">Palette: Biolum</option>
-      <option value="sakura">Palette: Sakura</option>
+      <option value="aurora" selected data-i18n="pal_aurora">Palette: Aurora</option>
+      <option value="solar" data-i18n="pal_solar">Palette: Solar</option>
+      <option value="biolum" data-i18n="pal_biolum">Palette: Biolum</option>
+      <option value="sakura" data-i18n="pal_sakura">Palette: Sakura</option>
     </select>
     <button id="btnRec">● Record Clip</button>
     <button id="btnBg">Camera Video: OFF</button>
     <button id="btnMute">Spatial Synth: ON</button>
   </div>
   <div id="recPanel" style="display:none;max-width:720px;margin:0 auto 10px;padding:12px 14px;background:rgba(3,6,15,0.94);border:1px solid rgba(45,212,191,0.4);border-radius:14px;text-align:center;">
-    <div style="font-size:12.5px;color:#2dd4bf;font-weight:700;margin-bottom:8px;">Particle art clip ready (with synth audio) — save &amp; attach to X!</div>
+    <div style="font-size:12.5px;color:#2dd4bf;font-weight:700;margin-bottom:8px;" data-i18n="rec_ready">Particle art clip ready (with synth audio) — save &amp; attach to X!</div>
     <video id="recPreview" controls playsinline loop muted style="position:static;transform:none;opacity:1;width:100%;max-height:280px;border-radius:10px;background:#000;margin-bottom:10px;"></video>
     <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
-      <button id="btnSaveClip" class="primary">Save / Share Video</button>
-      <button id="btnPostX">Post to X</button>
-      <button id="btnCloseRec">Close</button>
+      <button id="btnSaveClip" class="primary" data-i18n="btn_save_clip">Save / Share Video</button>
+      <button id="btnPostX" data-i18n="btn_post_x">Post to X</button>
+      <button id="btnCloseRec" data-i18n="btn_close">Close</button>
     </div>
   </div>
-  <div id="status">Idle — move your hands to sculpt 1,000 luminous particles and trigger pentatonic synth chimes.</div>
-  <footer>Interactive WebGPU art showcase. All inference runs locally — no video is uploaded.</footer>
+  <div id="status" data-i18n="status_idle">Idle — move your hands to sculpt 1,000 luminous particles and trigger pentatonic synth chimes.</div>
+  <footer data-i18n="footer">Interactive WebGPU art showcase. All inference runs locally — no video is uploaded.</footer>
 
   <script type="module">
     import { createShowcaseController, createSynthAudio, createCanvasRecorder, drawWatermark, openXIntent, COCO_SKELETON_EDGES } from './showcase_common.js';
+    import { initShowcaseI18n } from './i18n.js';
+
+    const I18N_DICT = {
+      en: {
+        __title: 'AURA FLOW — SkelLift Interactive Particle Art & Spatial Synth',
+        nav_overview: 'Overview',
+        nav_studio: 'Studio',
+        nav_bench: 'Bench',
+        btn_cam: 'Start Camera',
+        btn_demo: 'Play Demo Motion',
+        btn_stop: 'Stop',
+        pal_aurora: 'Palette: Aurora',
+        pal_solar: 'Palette: Solar',
+        pal_biolum: 'Palette: Biolum',
+        pal_sakura: 'Palette: Sakura',
+        btn_rec: '● Record Clip',
+        btn_rec_stop: '■ Stop Rec',
+        btn_bg_on: 'Camera Video: ON',
+        btn_bg_off: 'Camera Video: OFF',
+        btn_synth_on: 'Spatial Synth: ON',
+        btn_synth_off: 'Spatial Synth: OFF',
+        rec_ready: 'Particle art clip ready (with synth audio) — save & attach to X!',
+        btn_save_clip: 'Save / Share Video',
+        btn_post_x: 'Post to X',
+        btn_close: 'Close',
+        status_idle: 'Idle — move your hands to sculpt 1,000 luminous particles and trigger pentatonic synth chimes.',
+        status_no_rec: 'MediaRecorder is not supported in this browser.',
+        footer: 'Interactive WebGPU art showcase. All inference runs locally — no video is uploaded.',
+      },
+      ja: {
+        __title: 'AURA FLOW — SkelLift パーティクルアート＆空間シンセ',
+        nav_overview: '概要',
+        nav_studio: 'スタジオ',
+        nav_bench: '計測',
+        btn_cam: 'カメラ開始',
+        btn_demo: 'デモ動作を再生',
+        btn_stop: '停止',
+        pal_aurora: 'パレット: Aurora',
+        pal_solar: 'パレット: Solar',
+        pal_biolum: 'パレット: Biolum',
+        pal_sakura: 'パレット: Sakura',
+        btn_rec: '● 録画する',
+        btn_rec_stop: '■ 録画停止',
+        btn_bg_on: 'カメラ映像: ON',
+        btn_bg_off: 'カメラ映像: OFF',
+        btn_synth_on: '空間シンセ: ON',
+        btn_synth_off: '空間シンセ: OFF',
+        rec_ready: 'シンセ音付きクリップの録画完了 — 保存して X 投稿に添付してください！',
+        btn_save_clip: '動画を保存 / 共有',
+        btn_post_x: 'X に投稿',
+        btn_close: '閉じる',
+        status_idle: '待機中 — 手の動きで 1,000 個の発光パーティクルとペンタトニック空間シンセを操ります。',
+        status_no_rec: 'このブラウザは MediaRecorder 録画に対応していません。',
+        footer: 'インタラクティブ WebGPU アートショーケース。推論はすべてローカル実行され、映像は送信されません。',
+      },
+    };
 
     const video = document.getElementById('video');
     const canvas = document.getElementById('art');
@@ -106,6 +164,17 @@
     let showVideo = false;
     let lastKpts = null;
     let prevWrists = { L: null, R: null };
+    let i18n = null;
+    const syncDynamicButtons = () => {
+      if (!i18n) return;
+      btnRec.textContent = recorder.isRecording() ? i18n.t('btn_rec_stop') : i18n.t('btn_rec');
+      btnBg.textContent = showVideo ? i18n.t('btn_bg_on') : i18n.t('btn_bg_off');
+      btnMute.textContent = audio.isMuted() ? i18n.t('btn_synth_off') : i18n.t('btn_synth_on');
+    };
+    i18n = initShowcaseI18n(I18N_DICT, {
+      toggleBtnEl: document.getElementById('btnLang'),
+      onLangChange: () => syncDynamicButtons(),
+    });
 
     const COUNT = 1000;
     const parts = Array.from({ length: COUNT }, () => ({
@@ -241,7 +310,7 @@
 
     async function finishRec() {
       const rec = await recorder.stop();
-      btnRec.textContent = '● Record Clip';
+      btnRec.textContent = i18n.t('btn_rec');
       btnRec.classList.remove('primary');
       if (rec) {
         if (lastClip?.url) URL.revokeObjectURL(lastClip.url);
@@ -269,7 +338,7 @@
     btnRec.onclick = async () => {
       audio.unlock();
       if (!recorder.isSupported()) {
-        statusEl.textContent = 'MediaRecorder is not supported in this browser.';
+        statusEl.textContent = i18n.t('status_no_rec');
         return;
       }
       if (recorder.isRecording()) {
@@ -277,17 +346,23 @@
       } else {
         recPanel.style.display = 'none';
         if (recorder.start()) {
-          btnRec.textContent = '■ Stop Rec';
+          btnRec.textContent = i18n.t('btn_rec_stop');
           btnRec.classList.add('primary');
         }
       }
     };
     document.getElementById('btnSaveClip').onclick = async () => {
-      await recorder.saveOrShare(lastClip, 'skellift_aura_flow', 'Sculpting 1,000 luminous particles & spatial synth audio with body motion locally in WebGPU! #SkelLift #WebGPU');
+      const text = i18n.getLang() === 'ja'
+        ? 'ブラウザ上 WebGPU で体の動きに合わせて 1,000 個の発光パーティクルと空間シンセを操ってみた！ #SkelLift #WebGPU'
+        : 'Sculpting 1,000 luminous particles & spatial synth audio with body motion locally in WebGPU! #SkelLift #WebGPU';
+      await recorder.saveOrShare(lastClip, 'skellift_aura_flow', text);
     };
     document.getElementById('btnPostX').onclick = () => {
+      const text = i18n.getLang() === 'ja'
+        ? `手の動きで 1,000 個の発光パーティクル＆ペンタトニック空間シンセを演奏（${lastFps} FPS、ローカル WebGPU）！`
+        : `Sculpting 1,000 luminous particles & pentatonic synth chimes with my hands at ${lastFps} FPS — 100% local WebGPU!`;
       openXIntent({
-        text: `Sculpting 1,000 luminous particles & pentatonic synth chimes with my hands at ${lastFps} FPS — 100% local WebGPU!`,
+        text,
         url: 'https://caphtech.github.io/skellift/demo/aura_flow.html',
         hashtags: 'SkelLift,WebGPU',
       });
@@ -296,12 +371,12 @@
     btnBg.onclick = () => {
       showVideo = !showVideo;
       video.style.opacity = showVideo ? '0.35' : '0';
-      btnBg.textContent = showVideo ? 'Camera Video: ON' : 'Camera Video: OFF';
+      btnBg.textContent = showVideo ? i18n.t('btn_bg_on') : i18n.t('btn_bg_off');
     };
     btnMute.onclick = () => {
       const next = !audio.isMuted();
       audio.setMuted(next);
-      btnMute.textContent = next ? 'Spatial Synth: OFF' : 'Spatial Synth: ON';
+      btnMute.textContent = next ? i18n.t('btn_synth_off') : i18n.t('btn_synth_on');
     };
     requestAnimationFrame(render);
   </script>

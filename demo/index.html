@@ -4,6 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SkelLift — Client-Side WebGPU 2D+3D Pose Estimation SDK</title>
+  <script>
+    (() => {
+      const q = new URLSearchParams(location.search).get('lang');
+      if (q === 'en') {
+        try { localStorage.setItem('skellift_lang', 'en'); } catch {}
+      }
+    })();
+  </script>
   <style>
     :root {
       --bg: #070c18;
@@ -33,8 +41,13 @@
     }
     .logo { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; color: #fff; }
     .logo span { color: var(--accent); }
-    .nav-links { display: flex; gap: 20px; font-size: 14px; color: var(--muted); flex-wrap: wrap; }
+    .nav-links { display: flex; gap: 20px; font-size: 14px; color: var(--muted); flex-wrap: wrap; align-items: center; }
     .nav-links a { color: #cbd5e1; }
+    .nav-links a.lang-switch {
+      padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--accent); font-weight: 700; font-size: 12.5px;
+    }
+    .nav-links a.lang-switch:hover { text-decoration: none; filter: brightness(1.1); }
     .hero { padding: 72px 0 48px; text-align: center; }
     .badge {
       display: inline-block; padding: 6px 14px; border-radius: 999px;
@@ -119,7 +132,8 @@
         <a href="./studio.html">Live 2D+3D Studio</a>
         <a href="./sdk_demo.html">SDK Demo</a>
         <a href="./bench.html">Device Bench</a>
-</div>
+<a href="./index.ja.html?lang=ja" class="lang-switch">日本語</a>
+      </div>
     </nav>
 
     <header class="hero">

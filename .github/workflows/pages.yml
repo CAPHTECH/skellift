@@ -36,10 +36,27 @@ jobs:
           cp LICENSE-NC.md EVALUATION-LICENSE.md THIRD_PARTY_NOTICES.md LICENSE-APACHE-2.0.txt _site/
           cat > _site/index.html <<'HTML'
           <!DOCTYPE html>
-          <meta charset="utf-8" />
-          <meta http-equiv="refresh" content="0; url=./demo/index.html" />
-          <link rel="canonical" href="./demo/index.html" />
-          <p>Redirecting to <a href="./demo/index.html">SkelLift Demo</a>...</p>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8" />
+            <title>SkelLift — Redirecting...</title>
+            <script>
+              (() => {
+                let saved = null;
+                try { saved = localStorage.getItem('skellift_lang'); } catch {}
+                const langs = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || ''];
+                const isJa = typeof langs[0] === 'string' && /^ja(?:-|$)/i.test(langs[0].trim());
+                const target = (saved === 'ja' || (saved !== 'en' && isJa)) ? './demo/index.ja.html' : './demo/index.html';
+                location.replace(target + location.hash);
+              })();
+            </script>
+            <noscript><meta http-equiv="refresh" content="0; url=./demo/index.html" /></noscript>
+            <link rel="canonical" href="./demo/index.html" />
+          </head>
+          <body>
+            <p>Redirecting to <a href="./demo/index.html">SkelLift Demo (EN)</a> / <a href="./demo/index.ja.html?lang=ja">SkelLift デモ (日本語)</a>...</p>
+          </body>
+          </html>
           HTML
       - name: Fetch pinned public preview weights from release v0.1.0-preview
         env:

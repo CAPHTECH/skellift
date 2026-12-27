@@ -11,9 +11,10 @@
     .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 18px; border-bottom: 1px solid var(--border); background: #060b17; }
     .brand { font-weight: 800; font-size: 16px; }
     .brand span { color: var(--accent); }
-    nav { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12.5px; }
+    nav { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12.5px; align-items: center; }
     nav a { color: #cbd5e1; text-decoration: none; }
     nav a:hover, nav a.active { color: var(--accent); }
+    button.lang-btn { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: #0f172a; color: var(--accent); font-size: 11.5px; font-weight: 700; }
     .stage-wrap { position: relative; width: 100%; max-width: 1280px; height: min(74vh, 720px); min-height: 400px; margin: 12px auto; border-radius: 16px; overflow: hidden; border: 1px solid var(--border); background: radial-gradient(circle at 50% 35%, #112244 0%, #050a18 65%, #02040a 100%); }
     #avatarCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
     #video { position: absolute; right: 14px; bottom: 14px; width: 180px; border-radius: 10px; border: 1px solid var(--border); transform: scaleX(-1); opacity: 0; pointer-events: none; transition: opacity 0.2s; }
@@ -31,13 +32,14 @@
   <header class="topbar">
     <div class="brand">Skel<span>Lift</span> // PRIVACY AVATAR</div>
     <nav>
-      <a href="./index.html">Overview</a>
+      <a href="./index.html" data-i18n="nav_overview">Overview</a>
       <a href="./neon_slash.html">NEON SLASH</a>
       <a href="./aura_flow.html">AURA FLOW</a>
       <a href="./rep_studio.html">REP STUDIO</a>
       <a href="./privacy_avatar.html" class="active">PRIVACY AVATAR</a>
-      <a href="./studio.html">Studio</a>
-      <a href="./bench.html">Bench</a>
+      <a href="./studio.html" data-i18n="nav_studio">Studio</a>
+      <a href="./bench.html" data-i18n="nav_bench">Bench</a>
+      <button id="btnLang" class="lang-btn" type="button">日本語</button>
     </nav>
   </header>
 
@@ -45,40 +47,96 @@
     <canvas id="avatarCanvas"></canvas>
     <video id="video" autoplay playsinline muted></video>
     <div class="payload-badge">
-      <div><strong>ZERO VIDEO DISPLAY</strong></div>
-      <div>Payload estimate: <strong>204 B</strong> / frame (17×3 Float32)</div>
-      <div style="color:#94a3b8;">vs raw video ~300 KB / frame (~1/1,500)</div>
+      <div><strong data-i18n="badge_title">ZERO VIDEO DISPLAY</strong></div>
+      <div data-i18n="badge_payload">Payload estimate: 204 B / frame (17×3 Float32)</div>
+      <div style="color:#94a3b8;" data-i18n="badge_vs">vs raw video ~300 KB / frame (~1/1,500)</div>
     </div>
     <div id="perf" class="perf-badge">FPS: -</div>
   </div>
 
   <div class="controls">
-    <button id="btnCam" class="primary">Start Camera (Video Hidden)</button>
-    <button id="btnDemo">Play Demo Motion</button>
-    <button id="btnStop">Stop</button>
+    <button id="btnCam" class="primary" data-i18n="btn_cam">Start Camera (Video Hidden)</button>
+    <button id="btnDemo" data-i18n="btn_demo">Play Demo Motion</button>
+    <button id="btnStop" data-i18n="btn_stop">Stop</button>
     <select id="selStyle">
-      <option value="cyber" selected>Style: Cyber Holo</option>
-      <option value="solar">Style: Solar Mech</option>
-      <option value="constellation">Style: Neon Constellation</option>
+      <option value="cyber" selected data-i18n="style_cyber">Style: Cyber Holo</option>
+      <option value="solar" data-i18n="style_solar">Style: Solar Mech</option>
+      <option value="constellation" data-i18n="style_constellation">Style: Neon Constellation</option>
     </select>
     <button id="btnRec">● Record Clip</button>
     <button id="btnPip">Debug PiP: OFF</button>
   </div>
   <div id="recPanel" style="display:none;max-width:720px;margin:0 auto 10px;padding:12px 14px;background:rgba(11,19,36,0.94);border:1px solid rgba(56,189,248,0.4);border-radius:14px;text-align:center;">
-    <div style="font-size:12.5px;color:#38bdf8;font-weight:700;margin-bottom:8px;">Avatar clip ready — save &amp; attach to your X post!</div>
+    <div style="font-size:12.5px;color:#38bdf8;font-weight:700;margin-bottom:8px;" data-i18n="rec_ready">Avatar clip ready — save &amp; attach to your X post!</div>
     <video id="recPreview" controls playsinline loop muted style="position:static;right:auto;bottom:auto;transform:none;opacity:1;pointer-events:auto;width:100%;max-height:280px;border-radius:10px;background:#000;margin-bottom:10px;"></video>
     <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
-      <button id="btnSaveClip" class="primary">Save / Share Video</button>
-      <button id="btnPostX">Post to X</button>
-      <button id="btnCloseRec">Close</button>
+      <button id="btnSaveClip" class="primary" data-i18n="btn_save_clip">Save / Share Video</button>
+      <button id="btnPostX" data-i18n="btn_post_x">Post to X</button>
+      <button id="btnCloseRec" data-i18n="btn_close">Close</button>
     </div>
   </div>
-  <div id="status">Idle — renders an articulated avatar purely from 17 keypoints without displaying camera video.</div>
-  <footer>Privacy-first avatar showcase for video calls, education, and web creators. No video is uploaded.</footer>
+  <div id="status" data-i18n="status_idle">Idle — renders an articulated avatar purely from 17 keypoints without displaying camera video.</div>
+  <footer data-i18n="footer">Privacy-first avatar showcase for video calls, education, and web creators. No video is uploaded.</footer>
 
   <script type="module">
     import { createShowcaseController, createCanvasRecorder, drawWatermark, openXIntent } from './showcase_common.js';
     import { AVATAR_STYLES, drawHoloFloor, drawGlowAvatar } from './avatar_renderer.js';
+    import { initShowcaseI18n } from './i18n.js';
+
+    const I18N_DICT = {
+      en: {
+        __title: 'PRIVACY AVATAR — SkelLift Zero-Video Hologram Showcase',
+        nav_overview: 'Overview',
+        nav_studio: 'Studio',
+        nav_bench: 'Bench',
+        badge_title: 'ZERO VIDEO DISPLAY',
+        badge_payload: 'Payload estimate: 204 B / frame (17×3 Float32)',
+        badge_vs: 'vs raw video ~300 KB / frame (~1/1,500)',
+        btn_cam: 'Start Camera (Video Hidden)',
+        btn_demo: 'Play Demo Motion',
+        btn_stop: 'Stop',
+        style_cyber: 'Style: Cyber Holo',
+        style_solar: 'Style: Solar Mech',
+        style_constellation: 'Style: Neon Constellation',
+        btn_rec: '● Record Clip',
+        btn_rec_stop: '■ Stop Rec',
+        btn_pip_on: 'Debug PiP: ON',
+        btn_pip_off: 'Debug PiP: OFF',
+        rec_ready: 'Avatar clip ready — save & attach to your X post!',
+        btn_save_clip: 'Save / Share Video',
+        btn_post_x: 'Post to X',
+        btn_close: 'Close',
+        status_idle: 'Idle — renders an articulated avatar purely from 17 keypoints without displaying camera video.',
+        status_no_rec: 'MediaRecorder is not supported in this browser.',
+        footer: 'Privacy-first avatar showcase for video calls, education, and web creators. No video is uploaded.',
+      },
+      ja: {
+        __title: 'PRIVACY AVATAR — SkelLift 映像非表示ホログラムアバター',
+        nav_overview: '概要',
+        nav_studio: 'スタジオ',
+        nav_bench: '計測',
+        badge_title: '映像非表示モード',
+        badge_payload: '推定転送量: 204 B / フレーム (17×3 Float32)',
+        badge_vs: '生映像 約300 KB / フレーム比（約 1/1,500）',
+        btn_cam: 'カメラ開始（映像非表示）',
+        btn_demo: 'デモ動作を再生',
+        btn_stop: '停止',
+        style_cyber: 'スタイル: Cyber Holo',
+        style_solar: 'スタイル: Solar Mech',
+        style_constellation: 'スタイル: Neon Constellation',
+        btn_rec: '● 録画する',
+        btn_rec_stop: '■ 録画停止',
+        btn_pip_on: '確認用 PiP: ON',
+        btn_pip_off: '確認用 PiP: OFF',
+        rec_ready: 'アバタークリップの録画完了 — 保存して X 投稿に添付してください！',
+        btn_save_clip: '動画を保存 / 共有',
+        btn_post_x: 'X に投稿',
+        btn_close: '閉じる',
+        status_idle: '待機中 — カメラ映像を表示せず、17 個の骨格座標だけでアバターを描画します。',
+        status_no_rec: 'このブラウザは MediaRecorder 録画に対応していません。',
+        footer: '通話・教育・配信向けのプライバシー重視アバターショーケースです。映像は送信されません。',
+      },
+    };
 
     const video = document.getElementById('video');
     const canvas = document.getElementById('avatarCanvas');
@@ -98,6 +156,16 @@
     let styleKey = 'cyber';
     let showPip = false;
     let lastKpts = null;
+    let i18n = null;
+    const syncDynamicButtons = () => {
+      if (!i18n) return;
+      btnRec.textContent = recorder.isRecording() ? i18n.t('btn_rec_stop') : i18n.t('btn_rec');
+      btnPip.textContent = showPip ? i18n.t('btn_pip_on') : i18n.t('btn_pip_off');
+    };
+    i18n = initShowcaseI18n(I18N_DICT, {
+      toggleBtnEl: document.getElementById('btnLang'),
+      onLangChange: () => syncDynamicButtons(),
+    });
 
     function resize() {
       const rect = stageWrap.getBoundingClientRect();
@@ -129,7 +197,7 @@
 
     async function finishRec() {
       const rec = await recorder.stop();
-      btnRec.textContent = '● Record Clip';
+      btnRec.textContent = i18n.t('btn_rec');
       btnRec.classList.remove('primary');
       if (rec) {
         if (lastClip?.url) URL.revokeObjectURL(lastClip.url);
@@ -157,11 +225,11 @@
     btnPip.onclick = () => {
       showPip = !showPip;
       video.style.opacity = showPip ? '0.85' : '0';
-      btnPip.textContent = showPip ? 'Debug PiP: ON' : 'Debug PiP: OFF';
+      btnPip.textContent = showPip ? i18n.t('btn_pip_on') : i18n.t('btn_pip_off');
     };
     btnRec.onclick = async () => {
       if (!recorder.isSupported()) {
-        statusEl.textContent = 'MediaRecorder is not supported in this browser.';
+        statusEl.textContent = i18n.t('status_no_rec');
         return;
       }
       if (recorder.isRecording()) {
@@ -169,17 +237,23 @@
       } else {
         recPanel.style.display = 'none';
         if (recorder.start()) {
-          btnRec.textContent = '■ Stop Rec';
+          btnRec.textContent = i18n.t('btn_rec_stop');
           btnRec.classList.add('primary');
         }
       }
     };
     document.getElementById('btnSaveClip').onclick = async () => {
-      await recorder.saveOrShare(lastClip, 'skellift_privacy_avatar', 'Zero-video hologram avatar driven purely by 204 B/frame keypoints in WebGPU! #SkelLift #WebGPU');
+      const text = i18n.getLang() === 'ja'
+        ? '映像非表示・204 B/frame の骨格座標だけで動くホログラムアバターを WebGPU で実行！ #SkelLift #WebGPU'
+        : 'Zero-video hologram avatar driven purely by 204 B/frame keypoints in WebGPU! #SkelLift #WebGPU';
+      await recorder.saveOrShare(lastClip, 'skellift_privacy_avatar', text);
     };
     document.getElementById('btnPostX').onclick = () => {
+      const text = i18n.getLang() === 'ja'
+        ? `生映像の代わりに 204 B/frame の骨格座標だけで動くホログラムアバター（${lastFps} FPS、ローカル WebGPU）！`
+        : `Zero-video hologram avatar running locally in the browser at ${lastFps} FPS — 204 B/frame keypoints instead of raw video!`;
       openXIntent({
-        text: `Zero-video hologram avatar running locally in the browser at ${lastFps} FPS — 204 B/frame keypoints instead of raw video!`,
+        text,
         url: 'https://caphtech.github.io/skellift/demo/privacy_avatar.html',
         hashtags: 'SkelLift,WebGPU',
       });

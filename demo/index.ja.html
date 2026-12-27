@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SkelLift — ブラウザ完結 WebGPU 2D+3D 姿勢推定 SDK</title>
+  <script>
+    (() => {
+      const KEY = 'skellift_lang';
+      const q = new URLSearchParams(location.search).get('lang');
+      const safeGet = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+      const safeSet = (v) => { try { localStorage.setItem(KEY, v); } catch {} };
+      if (q === 'ja') {
+        safeSet('ja');
+        return;
+      }
+      const saved = safeGet();
+      const langs = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || ''];
+      const isJa = typeof langs[0] === 'string' && /^ja(?:-|$)/i.test(langs[0].trim());
+      if (q === 'en' || saved === 'en' || (saved !== 'ja' && !isJa)) {
+        if (q === 'en') safeSet('en');
+        location.replace('./index.html' + location.hash);
+      }
+    })();
+  </script>
+  <style>
+    :root {
+      --bg: #070c18;
+      --surface: #0f172a;
+      --surface-2: #162036;
+      --border: #23324d;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #2dd4bf;
+      --accent-2: #38bdf8;
+      --accent-dark: #0f766e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Inter", sans-serif;
+      background: radial-gradient(circle at 20% 0%, #102542 0%, var(--bg) 52%);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+    nav {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 20px 0; border-bottom: 1px solid rgba(255,255,255,0.06); gap: 16px; flex-wrap: wrap;
+    }
+    .logo { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; color: #fff; }
+    .logo span { color: var(--accent); }
+    .nav-links { display: flex; gap: 18px; font-size: 14px; color: var(--muted); flex-wrap: wrap; align-items: center; }
+    .nav-links a { color: #cbd5e1; }
+    .nav-links a.lang-switch {
+      padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--accent); font-weight: 700; font-size: 12.5px;
+    }
+    .nav-links a.lang-switch:hover { text-decoration: none; filter: brightness(1.1); }
+    .hero { padding: 72px 0 48px; text-align: center; }
+    .badge {
+      display: inline-block; padding: 6px 14px; border-radius: 999px;
+      background: rgba(45,212,191,0.12); border: 1px solid rgba(45,212,191,0.35);
+      color: var(--accent); font-size: 12.5px; font-weight: 600; margin-bottom: 18px;
+    }
+    h1 {
+      font-size: clamp(30px, 4.6vw, 48px); line-height: 1.22; margin: 0 auto 18px;
+      max-width: 840px; letter-spacing: -0.02em;
+    }
+    .lead { font-size: 16.5px; color: var(--muted); max-width: 720px; margin: 0 auto 30px; }
+    .cta-row { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+    .btn {
+      display: inline-block; padding: 12px 22px; border-radius: 10px;
+      font-weight: 700; font-size: 14.5px; border: 1px solid var(--border);
+      color: #fff; background: var(--surface-2);
+    }
+    .btn.primary { background: var(--accent); color: #052e2b; border-color: var(--accent); }
+    .btn:hover { text-decoration: none; filter: brightness(1.06); }
+    section { padding: 48px 0; }
+    h2 { font-size: 26px; letter-spacing: -0.02em; margin: 0 0 10px; }
+    .sub { color: var(--muted); margin: 0 0 24px; font-size: 15px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 22px;
+    }
+    .card-cta {
+      display: inline-block; margin-top: 16px; padding: 9px 14px;
+      border-radius: 8px; font-size: 13px; font-weight: 700;
+      border: 1px solid var(--border); background: var(--surface-2); color: #fff;
+    }
+    .card-cta.primary { background: var(--accent); color: #052e2b; border-color: var(--accent); }
+    .card-cta:hover { text-decoration: none; filter: brightness(1.06); }
+    .inquiry-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px; margin-bottom: 14px;
+    }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .field select, .field input {
+      width: 100%; padding: 9px 11px; border-radius: 8px;
+      border: 1px solid var(--border); background: #040812; color: var(--text);
+      font-family: inherit; font-size: 13.5px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 17px; }
+    .card p { margin: 0; font-size: 14px; color: var(--muted); }
+    .table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    th { color: #cbd5e1; font-weight: 600; background: var(--surface-2); }
+    tr:last-child td { border-bottom: none; }
+    .num { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent); }
+    pre {
+      margin: 0; padding: 20px; border-radius: 14px; background: #040812;
+      border: 1px solid var(--border); overflow-x: auto; font-size: 13px; line-height: 1.55;
+      color: #e2e8f0;
+    }
+    .price { font-size: 32px; font-weight: 800; margin: 10px 0 4px; color: #fff; }
+    .price small { font-size: 14px; font-weight: 500; color: var(--muted); }
+    .card.featured { border-color: var(--accent); background: linear-gradient(180deg, rgba(45,212,191,0.09), var(--surface)); }
+    ul.feat { list-style: none; padding: 0; margin: 14px 0 0; font-size: 13.5px; color: #cbd5e1; }
+    ul.feat li { padding: 4px 0; }
+    ul.feat li::before { content: "✓ "; color: var(--accent); font-weight: 700; }
+    .note { font-size: 12.5px; color: var(--muted); margin-top: 14px; }
+    footer {
+      border-top: 1px solid var(--border); padding: 28px 0 44px;
+      margin-top: 32px; font-size: 12.5px; color: var(--muted);
+    }
+    .footer-grid { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: flex-start; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav>
+      <div class="logo">Skel<span>Lift</span></div>
+      <div class="nav-links">
+        <a href="#showcases">ショーケース</a>
+        <a href="#benchmarks">実機ベンチ</a>
+        <a href="#quickstart">クイックスタート</a>
+        <a href="#pricing">料金プラン</a>
+        <a href="./studio.html">2D+3D スタジオ</a>
+        <a href="./sdk_demo.html">SDK デモ</a>
+        <a href="./bench.html">デバイス計測</a>
+        <a href="./index.html?lang=en" class="lang-switch">EN</a>
+      </div>
+    </nav>
+
+    <header class="hero">
+      <div class="badge">Rust / WASM + WebGPU • 映像送信ゼロ • iOS Safari 実機検証済み</div>
+      <h1>ブラウザ上で高速に動く<br />クライアントサイド 2D+3D 姿勢推定 SDK</h1>
+      <p class="lead">
+        <strong>SkelLift</strong>（<code>@skellift/webgpu</code>）は、カスタム WGSL Compute Shader と純 Rust WASM により、全身 17 キーポイントの人物検出・2D 姿勢推定・0.25&nbsp;ms の 3D リフティングをユーザー端末上で直接実行します。固定年額ライセンスで MAU 課金はありません。
+      </p>
+      <div class="cta-row">
+        <a class="btn primary" href="#showcases">ショーケースを試す</a>
+        <a class="btn" href="./bench.html">この端末を計測</a>
+        <a class="btn" href="#pricing">年額プランを見る</a>
+      </div>
+    </header>
+
+    <section id="showcases">
+      <h2>インタラクティブ WebGPU ショーケース</h2>
+      <p class="sub">外部アセット不使用・映像送信ゼロ。全デモが実機カメラ（Chrome / iOS Safari WebGPU）とカメラ不要の Demo Motion モードの両方に対応しています。</p>
+      <div class="grid-4">
+        <div class="card" style="border-color:rgba(34,211,238,0.45);background:linear-gradient(180deg,rgba(34,211,238,0.08),var(--surface));">
+          <div style="font-size:11px;font-weight:800;letter-spacing:0.1em;color:#22d3ee;margin-bottom:6px;">GAME • 録画＆X投稿</div>
+          <h3>NEON SLASH</h3>
+          <p>発光プライバシーアバターで遊ぶ 60 秒シンセウェーブゲーム。シンセ音付きで録画して X にそのまま投稿できます。</p>
+          <a class="card-cta primary" href="./neon_slash.html?lang=ja">ゲームを起動</a>
+        </div>
+        <div class="card" style="border-color:rgba(129,140,248,0.45);background:linear-gradient(180deg,rgba(129,140,248,0.08),var(--surface));">
+          <div style="font-size:11px;font-weight:800;letter-spacing:0.1em;color:#a78bfa;margin-bottom:6px;">ART &amp; AUDIO</div>
+          <h3>AURA FLOW</h3>
+          <p>体の動きで 1,000 個の発光パーティクルを操り、ペンタトニック空間シンセを奏でる体験型アート。録画・X 投稿対応。</p>
+          <a class="card-cta" href="./aura_flow.html?lang=ja">キャンバスを開く</a>
+        </div>
+        <div class="card" style="border-color:rgba(45,212,191,0.45);background:linear-gradient(180deg,rgba(45,212,191,0.08),var(--surface));">
+          <div style="font-size:11px;font-weight:800;letter-spacing:0.1em;color:#2dd4bf;margin-bottom:6px;">FITNESS B2B</div>
+          <h3>REP STUDIO</h3>
+          <p>関節角度アーク・回数カウンター・ROM スパークライン・テンポ表示・ワンクリック CSV 出力を備えた B2B スポーツ UI。</p>
+          <a class="card-cta" href="./rep_studio.html?lang=ja">HUD を開く</a>
+        </div>
+        <div class="card" style="border-color:rgba(56,189,248,0.45);background:linear-gradient(180deg,rgba(56,189,248,0.08),var(--surface));">
+          <div style="font-size:11px;font-weight:800;letter-spacing:0.1em;color:#38bdf8;margin-bottom:6px;">PRIVACY B2B</div>
+          <h3>PRIVACY AVATAR</h3>
+          <p>カメラ映像を表示せず 204 B/frame の骨格座標だけで動くホログラムアバター。プライバシー重視の通話・配信・教育用途向け。</p>
+          <a class="card-cta" href="./privacy_avatar.html?lang=ja">アバターを開く</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="grid-3">
+        <div class="card">
+          <h3>ゼロコピー WebGPU＆Safari 自動回避</h3>
+          <p>Chrome/Edge では <code>importExternalTexture</code> を使用し、iPhone Safari では WebKit 特有の黒画面・回転不具合を回避する <code>canvas-rgba</code> 経路へ自動切替します。</p>
+        </div>
+        <div class="card">
+          <h3>0.25 ms 手続き型 3D リフター</h3>
+          <p><code>KineLift-3D</code>（850&nbsp;KB FP16）が 2D キーポイントを WASM CPU 上で実寸スケールの 3D 座標へ変換。独自の手続き型順運動学のみで学習しています。</p>
+        </div>
+        <div class="card">
+          <h3>エンジンとモデルの明確なライセンス分離</h3>
+          <p>TS/JS ラッパーは MIT、エンジンおよび公開軽量重みは PolyForm NC + 30日社内評価ライダー、商用高精度重みは契約者向け商用 EULA で提供します。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="benchmarks">
+      <h2>実機ベンチマーク（FP16 WebGPU 実測）</h2>
+      <p class="sub"><code>shader-f16=true</code> を有効にした実機ブラウザで計測しています。お使いの端末は <a href="./bench.html">デバイス計測</a> でそのまま測定できます。</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>デバイス / ブラウザ</th>
+              <th>パイプライン / モデル</th>
+              <th>平均 E2E</th>
+              <th>平均 GPU</th>
+              <th>スループット</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Mac Studio M4 Max（Chrome, 1280×720）</td>
+              <td>v2 構成*（256×320, FP16）+ KineDet-nano</td>
+              <td>5.55 ms（実稼働ループ）</td>
+              <td>4.43 ms</td>
+              <td class="num">160.4 FPS</td>
+            </tr>
+            <tr>
+              <td>iPhone Air（Safari WebGPU）</td>
+              <td>v2 構成*（2D）+ KineLift-3D**（3D）</td>
+              <td>16.3–18.1 ms</td>
+              <td>15.4 ms</td>
+              <td class="num">55.3–61.3 FPS 推定</td>
+            </tr>
+            <tr>
+              <td>iPhone Air（Safari WebGPU）</td>
+              <td>v1 公開プレビュー（192×256, FP16）</td>
+              <td>4.33 ms</td>
+              <td>3.13 ms</td>
+              <td class="num">230.8 FPS</td>
+            </tr>
+            <tr>
+              <td>iPhone Air（Safari WebGPU）</td>
+              <td>KineDet-nano 人物検出（320×256, FP16）</td>
+              <td>9.74 ms</td>
+              <td>7.14 ms</td>
+              <td class="num">102.6 FPS</td>
+            </tr>
+            <tr>
+              <td>iPhone Air（Safari WASM CPU）</td>
+              <td>KineLift-3D**（850 KB, 30 テンソル）</td>
+              <td>0.25 ms</td>
+              <td>—</td>
+              <td class="num">4,071.7 FPS</td>
+            </tr>
+            <tr>
+              <td>iPhone Air（Safari, 60 秒連続ソーク）</td>
+              <td>v2 構成*（256×320）+ KineLift-3D**（3,383f, クラッシュ 0）</td>
+              <td>17.72 ms（p95 23.84 ms）</td>
+              <td>15.46 → 23.42 ms</td>
+              <td class="num">56.4 FPS 平均（下限 40.8 FPS）</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">* <code>v2</code> 重みは社内ベンチ専用（非配布）です。商用 <code>v2.1</code> は同一アーキテクチャで学習中であり、公式 <code>pycocotools</code> による COCO val2017 評価を実施予定です。** <code>KineLift-3D</code> は現在 PolyForm Noncommercial 公開プレビューに含まれます（商用本番利用には商用 EULA が必要）。合成テンソル FPS は平均推論時間から算出、Mac 実稼働ループは 5.55 ms 移動平均 / 160.4 FPS です。iPhone Air の 60 秒連続ソーク（3,383 フレーム、デバイスロスト 0）では 0–30 秒が 61.0–61.7 FPS、熱スロットリング後の 50–60 秒でも 40.8 FPS を維持しました。</p>
+    </section>
+
+    <section id="quickstart">
+      <h2>5 行クイックスタート（公開プレビュー 2D+3D）</h2>
+      <p class="sub">MIT ライセンスの <code>sdk/index.js</code> はランタイム依存ゼロです。GitHub Releases から公開プレビュー重み（<code>kineflow_v1_static.kfw</code> / <code>kinedet_nano.kdet</code> / <code>kinelift_3d.k3d</code>）を取得して利用できます。</p>
+      <pre><code>import { createSkelLift } from './sdk/index.js';
+
+const skel = await createSkelLift({
+  wasmModuleUrl: '/engine/pkg/skellift_webgpu.js',
+  poseModelUrl: '/demo/kineflow_v1_static.kfw',   // 公開軽量 2D
+  detectorModelUrl: '/demo/kinedet_nano.kdet',      // 公開人物検出
+  lifter3dModelUrl: '/demo/kinelift_3d.k3d',        // 公開手続き型 3D リフター
+  filter: 'snappy', // Safari canvas-rgba 自動フォールバック内蔵
+});
+
+const { keypoints2d, keypoints3d, gpuMs } = await skel.estimate(videoElement);
+// 商用本番向け高精度 2D: poseModelUrl を契約者向け v2.1 Commercial 重みに差し替え。</code></pre>
+    </section>
+
+    <section id="pricing">
+      <h2>シンプルな固定年額ライセンス（MAU 課金なし）</h2>
+      <p class="sub">商用公開時の予定価格です。海外向けセルフサーブ決済は Polar.sh（予定）、国内法人向け請求書対応は別途案内予定です。</p>
+      <div class="grid-4">
+        <div class="card">
+          <h3>Noncommercial + 評価</h3>
+          <div class="price">$0</div>
+          <p>PolyForm NC 1.0.0 + 30 日間社内非本番評価ライダー。</p>
+          <ul class="feat">
+            <li>MIT TS/JS ラッパー・型定義</li>
+            <li>WASM / WGSL エンジン</li>
+            <li>公開プレビュー重み（2D + 3D）</li>
+            <li>社内評価のみ（本番利用不可）</li>
+          </ul>
+          <a class="card-cta" href="./sdk_demo.html">2D+3D デモを試す</a>
+        </div>
+        <div class="card featured">
+          <h3>Startup</h3>
+          <div class="price">$490<small> / 年</small></div>
+          <p>個人開発・初期フェーズチーム向けの固定年額プラン。</p>
+          <ul class="feat">
+            <li>商用プロダクト 1 件</li>
+            <li>v2.1 + KineLift-3D 重み</li>
+            <li>エンドユーザー端末数無制限</li>
+            <li>1 年間アップデート（非同期メール）</li>
+          </ul>
+          <a class="card-cta primary" href="#early-access">アーリーアクセス相談</a>
+        </div>
+        <div class="card">
+          <h3>Business</h3>
+          <div class="price">$1,900<small> / 年</small></div>
+          <p>複数プロダクトにブラウザ姿勢推定を組み込む企業向け。</p>
+          <ul class="feat">
+            <li>社内プロダクト数無制限</li>
+            <li>v2.1 + KineLift-3D 重み</li>
+            <li>署名付きダウンロード URL</li>
+            <li>優先非同期メール＋知財範囲明記</li>
+          </ul>
+          <a class="card-cta" href="#early-access">アーリーアクセス相談</a>
+        </div>
+        <div class="card">
+          <h3>OEM / 再配布</h3>
+          <div class="price">$6,000+<small> / 年</small></div>
+          <p>プラットフォーム・SDK 再販・ホワイトラベル組み込み向け。</p>
+          <ul class="feat">
+            <li>第三者再配布権</li>
+            <li>カスタム SLA・個別発注書</li>
+            <li>直接請求書 / PO 対応</li>
+          </ul>
+          <a class="card-cta" href="#early-access">アーリーアクセス相談</a>
+        </div>
+      </div>
+      <p class="note">公開前の参考予定価格です。有償プランはすべて年次サブスクリプション（買い切りではありません）。公開ライセンス文書はリポジトリルートに格納されており、商用 EULA は契約者へ別途提供されます。</p>
+    </section>
+
+    <section id="early-access">
+      <h2>商用評価・アーリーアクセスのお問い合わせ</h2>
+      <p class="sub">現在は <strong>公開非商用プレビュー</strong>（MIT SDK + PolyForm NC 1.0.0 エンジン）として提供中です。商用 <code>v2.1 + KineLift-3D</code> ライセンスはプレビューのフィードバックと COCO val2017 最終評価完了後に公開予定です。</p>
+      <div class="card">
+        <div class="inquiry-grid">
+          <div class="field">
+            <label for="inqTier">検討プラン</label>
+            <select id="inqTier">
+              <option value="Startup ($490/yr)">Startup ($490/年)</option>
+              <option value="Business ($1,900/yr)">Business ($1,900/年)</option>
+              <option value="OEM / Redistribution ($6,000+/yr)">OEM / 再配布 ($6,000+/年)</option>
+              <option value="30-Day Evaluation Only">30 日間社内評価のみ</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="inqUseCase">主な用途</label>
+            <select id="inqUseCase">
+              <option value="Web Fitness / Sports Motion">Web フィットネス・スポーツ動作計測</option>
+              <option value="Creative / Avatar / VTuber">クリエイティブ・アバター・VTuber</option>
+              <option value="Robotics / HCI / Research">ロボティクス・HCI・研究</option>
+              <option value="Other B2B Web Application">その他 B2B Web アプリケーション</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="inqNote">会社名 / 対象ブラウザ（任意）</label>
+            <input id="inqNote" type="text" placeholder="例: 株式会社○○、Chrome / iOS Safari" />
+          </div>
+        </div>
+        <pre id="inqPreview" style="margin-bottom:14px;"></pre>
+        <div class="cta-row" style="justify-content:flex-start;">
+          <button id="btnCopyInq" class="btn primary" type="button" style="cursor:pointer;">問い合わせテンプレートをコピー</button>
+          <span class="note" style="margin:0;align-self:center;">商用ライセンスや 30 日間評価のご相談は <a href="https://github.com/CAPHTECH/skellift/discussions">GitHub Discussions</a> へご投稿ください。</span>
+        </div>
+      </div>
+    </section>
+
+    <script>
+      (() => {
+        const tier = document.getElementById('inqTier');
+        const useCase = document.getElementById('inqUseCase');
+        const note = document.getElementById('inqNote');
+        const preview = document.getElementById('inqPreview');
+        const btn = document.getElementById('btnCopyInq');
+        function render() {
+          const extra = note.value.trim() || '(任意)';
+          preview.textContent = [
+            '件名: SkelLift アーリーアクセス / 商用評価の相談',
+            '',
+            `検討プラン: ${tier.value}`,
+            `主な用途: ${useCase.value}`,
+            `会社名 / 対象ブラウザ: ${extra}`,
+            '備考: v2.1 商用ライセンス公開時の案内を希望します。',
+          ].join('\n');
+        }
+        [tier, useCase, note].forEach((el) => el.addEventListener('input', render));
+        btn.addEventListener('click', async () => {
+          let copied = false;
+          try {
+            await navigator.clipboard.writeText(preview.textContent);
+            copied = true;
+          } catch {
+            const ta = document.createElement('textarea');
+            ta.value = preview.textContent;
+            document.body.appendChild(ta);
+            ta.select();
+            copied = document.execCommand('copy');
+            ta.remove();
+          }
+          btn.textContent = copied ? 'コピーしました！' : 'コピー失敗 — 手動で選択してください';
+          setTimeout(() => { btn.textContent = '問い合わせテンプレートをコピー'; }, 1500);
+        });
+        render();
+      })();
+    </script>
+
+    <footer>
+      <div class="footer-grid">
+        <div style="max-width:720px;">
+          <strong>開発者向けソフトウェアに関する注意:</strong> SkelLift は法人および 18 歳以上の開発者のみを対象とした B2B ソフトウェアコンポーネントです。未成年者への販売・訴求は行っておらず、単独の技術サポートサービスは付帯しません。出力は幾何学的な骨格キーポイント座標の推定値のみであり、医療診断・臨床評価・治療・健康助言を行うものではありません。
+        </div>
+        <div>
+          <div>© 2026 CAPH TECH Inc. • PolyForm NC 1.0.0 • 30日評価ライダー • 第三者権利表示</div>
+        </div>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>
