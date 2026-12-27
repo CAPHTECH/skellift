@@ -18,8 +18,8 @@
     .main { max-width: 1280px; margin: 16px auto; padding: 0 16px; display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr); gap: 16px; align-items: start; }
     @media (max-width: 900px) { .main { grid-template-columns: 1fr; } }
     .stage { position: relative; width: 100%; aspect-ratio: 16 / 10; background: #030712; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
-    video, canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-    video { transform: scaleX(-1); opacity: 0.78; }
+    .stage > video, .stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+    .stage > video { transform: scaleX(-1); opacity: 0.82; }
     .panel { display: flex; flex-direction: column; gap: 12px; }
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
     .ring-wrap { display: flex; align-items: center; gap: 18px; }
@@ -37,7 +37,8 @@
     .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
     button, select { background: var(--surface-2); color: var(--text); border: 1px solid #334155; border-radius: 9px; padding: 9px 13px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; }
     button.primary { background: #0f766e; border-color: var(--accent); }
-    #spark { width: 100%; height: 90px; display: block; background: #040812; border-radius: 10px; border: 1px solid var(--border); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    #spark { position: static; width: 100%; height: 90px; display: block; background: #040812; border-radius: 10px; border: 1px solid var(--border); }
     #status { font-size: 12px; color: var(--muted); margin-top: 6px; }
     footer { text-align: center; font-size: 11px; color: #64748b; padding: 14px 16px 24px; }
   </style>
@@ -123,13 +124,14 @@
     import { createShowcaseController, createRepCounter, createSynthAudio, COCO_SKELETON_EDGES } from './showcase_common.js';
     import { initShowcaseI18n } from './i18n.js';
 
-    initShowcaseI18n({
+    const i18n = initShowcaseI18n({
       en: {
         __title: 'REP STUDIO — SkelLift Motion & Rep Counter HUD',
         nav_overview: 'Overview',
         nav_studio: 'Studio',
         nav_bench: 'Bench',
         btn_cam: 'Start Camera',
+        btn_loading: 'Starting...',
         btn_demo: 'Play Demo Motion',
         btn_stop: 'Stop',
         ex_arm: 'Exercise: Arm Raise (Seated OK)',
@@ -153,6 +155,7 @@
         nav_studio: 'スタジオ',
         nav_bench: '計測',
         btn_cam: 'カメラ開始',
+        btn_loading: '起動中...',
         btn_demo: 'デモ動作を再生',
         btn_stop: '停止',
         ex_arm: '種目: アームレイズ（座ったまま可）',
@@ -228,7 +231,27 @@
       ctx.restore();
     }
 
+    const stageEl = document.querySelector('.stage');
+    const btnCam = document.getElementById('btnCam');
+
+    function syncStageSize(hasVideo) {
+      if (hasVideo && video.videoWidth > 0 && video.videoHeight > 0) {
+        const vw = video.videoWidth;
+        const vh = video.videoHeight;
+        if (canvas.width !== vw || canvas.height !== vh) {
+          canvas.width = vw;
+          canvas.height = vh;
+        }
+        if (stageEl) stageEl.style.aspectRatio = `${vw} / ${vh}`;
+      } else if (canvas.width !== 960 || canvas.height !== 600) {
+        canvas.width = 960;
+        canvas.height = 600;
+        if (stageEl) stageEl.style.aspectRatio = '16 / 10';
+      }
+    }
+
     function renderFrame(f) {
+      syncStageSize(f.hasVideo);
       const w = canvas.width, h = canvas.height;
       ctx.clearRect(0, 0, w, h);
       if (!f.hasVideo) {
@@ -292,7 +315,19 @@
       onStatus(msg) { statusEl.textContent = msg; },
     });
 
-    document.getElementById('btnCam').onclick = () => { audio.unlock(); ctrl.startCamera(); };
+    ctrl.preload();
+
+    btnCam.onclick = async () => {
+      audio.unlock();
+      btnCam.disabled = true;
+      btnCam.textContent = i18n.t('btn_loading');
+      try {
+        await ctrl.startCamera();
+      } finally {
+        btnCam.disabled = false;
+        btnCam.textContent = i18n.t('btn_cam');
+      }
+    };
     document.getElementById('btnDemo').onclick = () => { audio.unlock(); ctrl.startDemo(); };
     document.getElementById('btnStop').onclick = () => { ctrl.stop(); };
     selEx.onchange = () => { counter.reset(selEx.value); drawSpark([]); };

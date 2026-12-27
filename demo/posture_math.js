@@ -942,7 +942,7 @@ const BONE_STYLE = [
 /**
  * Draws an interactive perspective 3D skeleton viewport with floor grid & depth-sorted bones.
  */
-export function drawSkeleton3D(ctx, kpts3d, kpts2d, width, height, camera = { yaw: 0.45, pitch: 0.18, zoom: 1.0 }) {
+export function drawSkeleton3D(ctx, kpts3d, kpts2d, width, height, camera = { yaw: 0.45, pitch: 0.18, zoom: 1.0 }, opts = {}) {
   ctx.clearRect(0, 0, width, height);
   // Subtle dark slate backdrop
   const bg = ctx.createLinearGradient(0, 0, 0, height);

@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>NEON SLASH — SkelLift WebGPU Game Showcase</title>
+  <title>NEON SLASH 3D — SkelLift WebGL2 + WebGPU Showcase</title>
   <style>
     :root {
       --bg: #050814;
-      --surface: rgba(12, 18, 36, 0.82);
-      --border: rgba(56, 189, 248, 0.25);
+      --surface: rgba(10, 16, 34, 0.78);
+      --border: rgba(56, 189, 248, 0.28);
       --cyan: #22d3ee;
       --pink: #f472b6;
       --gold: #fbbf24;
@@ -16,10 +16,10 @@
       --muted: #94a3b8;
     }
     * { box-sizing: border-box; }
-    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Inter", "Hiragino Sans", sans-serif; overflow-x: hidden; }
+    html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Inter", "Hiragino Sans", sans-serif; overflow-x: hidden; }
     .topbar {
       display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
-      padding: 10px 18px; background: rgba(5, 8, 20, 0.92); border-bottom: 1px solid var(--border);
+      padding: 10px 18px; background: rgba(5, 8, 20, 0.94); border-bottom: 1px solid var(--border);
     }
     .brand { font-weight: 800; letter-spacing: 0.04em; font-size: 16px; }
     .brand span { color: var(--cyan); }
@@ -31,39 +31,49 @@
       background: #0f172a; color: var(--cyan); font-size: 11.5px; font-weight: 700;
     }
     .stage-wrap {
-      position: relative; width: 100%; max-width: 1280px; height: min(74vh, 720px); min-height: 400px;
+      position: relative; width: 100%; max-width: 1280px; height: min(74vh, 720px); min-height: 420px;
       margin: 12px auto; border-radius: 16px; overflow: hidden;
-      border: 1px solid rgba(34, 211, 238, 0.35);
-      box-shadow: 0 0 60px rgba(34, 211, 238, 0.14), 0 0 120px rgba(244, 114, 182, 0.08);
+      border: 1px solid rgba(34, 211, 238, 0.4);
+      box-shadow: 0 0 60px rgba(34, 211, 238, 0.16), 0 0 120px rgba(244, 114, 182, 0.10);
       background: #02040a;
+      touch-action: none;
     }
-    video, canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-    video { transform: scaleX(-1); transition: opacity 0.25s ease; }
+    .stage-wrap > canvas {
+      position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab;
+    }
+    .stage-wrap > canvas:active { cursor: grabbing; }
+    .stage-wrap > video {
+      position: absolute; left: 14px; bottom: 14px; width: 184px; height: auto;
+      border-radius: 10px; border: 1px solid rgba(34, 211, 238, 0.55);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      transform: scaleX(-1); opacity: 0; pointer-events: none; z-index: 4;
+      transition: opacity 0.2s ease;
+    }
     .hud-top {
       position: absolute; top: 12px; left: 14px; right: 14px;
-      display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; z-index: 4;
+      display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; z-index: 4; gap: 8px; flex-wrap: wrap;
     }
     .hud-pill {
       background: var(--surface); border: 1px solid var(--border); backdrop-filter: blur(8px);
-      border-radius: 12px; padding: 8px 14px; min-width: 96px;
+      border-radius: 12px; padding: 7px 13px; min-width: 88px;
     }
     .hud-lbl { font-size: 10px; letter-spacing: 0.12em; color: var(--muted); text-transform: uppercase; }
-    .hud-val { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+    .hud-val { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
     .hud-val.cyan { color: var(--cyan); text-shadow: 0 0 12px rgba(34, 211, 238, 0.65); }
     .hud-val.pink { color: var(--pink); text-shadow: 0 0 12px rgba(244, 114, 182, 0.65); }
     .hud-val.gold { color: var(--gold); }
     .overlay-msg {
-      position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      text-align: center; padding: 24px; z-index: 5; pointer-events: none;
+      position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+      text-align: center; padding: 18px 20px 26px; z-index: 5; pointer-events: none;
     }
     .overlay-card {
-      pointer-events: auto; background: rgba(5, 8, 20, 0.84); border: 1px solid rgba(34, 211, 238, 0.4);
-      border-radius: 18px; padding: 24px 28px; max-width: 520px; backdrop-filter: blur(10px);
+      pointer-events: auto; background: rgba(5, 8, 20, 0.72); border: 1px solid rgba(34, 211, 238, 0.45);
+      border-radius: 16px; padding: 16px 24px; max-width: 580px; backdrop-filter: blur(10px);
     }
-    .overlay-card h1 { margin: 0 0 8px; font-size: clamp(28px, 4vw, 42px); letter-spacing: 0.08em; }
+    .overlay-card h1 { margin: 0 0 6px; font-size: clamp(22px, 3vw, 32px); letter-spacing: 0.08em; }
     .overlay-card h1 .c { color: var(--cyan); }
     .overlay-card h1 .p { color: var(--pink); }
-    .overlay-card p { margin: 0 0 16px; color: #cbd5e1; font-size: 14px; line-height: 1.6; }
+    .overlay-card p { margin: 0 0 12px; color: #cbd5e1; font-size: 13px; line-height: 1.5; }
     .controls {
       max-width: 1280px; margin: 0 auto 10px; padding: 0 12px;
       display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center;
@@ -73,14 +83,16 @@
       border-radius: 10px; padding: 9px 14px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit;
     }
     button.primary { background: linear-gradient(135deg, #0891b2, #db2777); border-color: rgba(255,255,255,0.28); color: #fff; }
-    button:hover { filter: brightness(1.1); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button:hover:not(:disabled) { filter: brightness(1.1); }
     #status { font-size: 12px; color: var(--muted); text-align: center; margin-bottom: 10px; padding: 0 12px; }
     footer { text-align: center; font-size: 11px; color: #64748b; padding: 4px 12px 18px; }
+    #recPreview { width: 100%; max-height: 280px; border-radius: 10px; background: #000; margin-bottom: 10px; display: block; }
   </style>
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">Skel<span>Lift</span> // NEON SLASH</div>
+    <div class="brand">Skel<span>Lift</span> // NEON SLASH 3D</div>
     <nav>
       <a href="./index.html" data-i18n="nav_overview">Overview</a>
       <a href="./neon_slash.html" class="active">NEON SLASH</a>
@@ -94,8 +106,8 @@
   </header>
 
   <div class="stage-wrap" id="stageWrap">
+    <canvas id="glCanvas"></canvas>
     <video id="video" autoplay playsinline muted></video>
-    <canvas id="fx"></canvas>
     <div class="hud-top">
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <div class="hud-pill"><div class="hud-lbl">Score</div><div id="hScore" class="hud-val cyan">0</div></div>
@@ -104,17 +116,17 @@
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <div class="hud-pill"><div class="hud-lbl">Time</div><div id="hTime" class="hud-val">60</div></div>
-        <div class="hud-pill"><div class="hud-lbl">FPS / GPU</div><div id="hPerf" class="hud-val" style="font-size:15px;padding-top:4px;">-</div></div>
+        <div class="hud-pill"><div class="hud-lbl">FPS / GPU</div><div id="hPerf" class="hud-val" style="font-size:14px;padding-top:5px;">-</div></div>
       </div>
     </div>
 
     <div class="overlay-msg" id="startOverlay">
       <div class="overlay-card">
-        <h1><span class="c">NEON</span> <span class="p">SLASH</span></h1>
-        <p id="overlayDesc" data-i18n="overlay_desc">Slash incoming energy orbs with dual cyan &amp; magenta plasma blades and dodge red laser beams with your head. Works seated or standing — zero video upload.</p>
+        <h1><span class="c">NEON</span> <span class="p">SLASH</span> 3D</h1>
+        <p id="overlayDesc" data-i18n="overlay_desc">Real-time WebGL2 HDR-bloom 3D armor avatar driven by KineLift-3D! Slice incoming 3D energy crystals with dual plasma sabers &amp; record clips for X — zero video upload.</p>
         <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
           <button id="btnStartCam" class="primary" data-i18n="btn_start_cam">Start Camera (60s)</button>
-          <button id="btnStartDemo" data-i18n="btn_start_demo">Watch Demo Motion</button>
+          <button id="btnStartDemo" data-i18n="btn_start_demo">Play Demo Motion</button>
         </div>
       </div>
     </div>
@@ -123,110 +135,110 @@
   <div class="controls">
     <button id="btnPlayAgain" class="primary" data-i18n="btn_restart">Restart</button>
     <button id="btnStop" data-i18n="btn_stop">Stop</button>
-    <select id="selBg" title="Camera background mode" data-i18n-title="sel_bg_title">
-      <option value="avatar" selected data-i18n="bg_avatar">Mode: Privacy Avatar (No Video)</option>
-      <option value="avatar-dim" data-i18n="bg_avatar_dim">Mode: Dim Camera + Avatar</option>
-      <option value="dim" data-i18n="bg_dim">Mode: Dim Camera Only</option>
-      <option value="full" data-i18n="bg_full">Mode: Full Camera</option>
-      <option value="dark" data-i18n="bg_dark">Mode: Tunnel Only</option>
+    <select id="selCamPreset" data-i18n-title="sel_cam_title" title="Camera angle">
+      <option value="dynamic" selected data-i18n="cam_dynamic">Camera: Dynamic 3D</option>
+      <option value="hero34" data-i18n="cam_hero34">Camera: Hero 3/4</option>
+      <option value="front" data-i18n="cam_front">Camera: Front Arena</option>
     </select>
-    <select id="selAvatarStyle" title="Avatar style" data-i18n-title="sel_avatar_title">
-      <option value="cyber" selected data-i18n="style_cyber">Avatar: Cyber Holo</option>
-      <option value="solar" data-i18n="style_solar">Avatar: Solar Mech</option>
-      <option value="constellation" data-i18n="style_constellation">Avatar: Constellation</option>
+    <select id="selTheme" data-i18n-title="sel_theme_title" title="Avatar theme">
+      <option value="cyber" selected data-i18n="theme_cyber">Armor: Cyber Valkyrie</option>
+      <option value="solar" data-i18n="theme_solar">Armor: Solar Mech</option>
+      <option value="astral" data-i18n="theme_astral">Armor: Astral Prism</option>
     </select>
+    <button id="btnPip">Camera PiP: OFF</button>
     <button id="btnRec">● Record Clip</button>
     <button id="btnMute">Sound: ON</button>
   </div>
-  <div id="recPanel" style="display:none;max-width:720px;margin:0 auto 10px;padding:12px 14px;background:rgba(12,18,36,0.92);border:1px solid rgba(34,211,238,0.4);border-radius:14px;text-align:center;">
-    <div style="font-size:12.5px;color:#22d3ee;font-weight:700;margin-bottom:8px;" data-i18n="rec_ready">Clip ready — save the video and attach it to your X post!</div>
-    <video id="recPreview" controls playsinline loop muted style="position:static;transform:none;opacity:1;width:100%;max-height:280px;border-radius:10px;background:#000;margin-bottom:10px;"></video>
+  <div id="recPanel" style="display:none;max-width:720px;margin:0 auto 10px;padding:12px 14px;background:rgba(10,16,34,0.94);border:1px solid rgba(34,211,238,0.4);border-radius:14px;text-align:center;">
+    <div style="font-size:12.5px;color:#22d3ee;font-weight:700;margin-bottom:8px;" data-i18n="rec_ready">3D clip ready — save the video and attach it to your X post!</div>
+    <video id="recPreview" controls playsinline loop muted></video>
     <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
       <button id="btnSaveClip" class="primary" data-i18n="btn_save_clip">Save / Share Video</button>
       <button id="btnPostX" data-i18n="btn_post_x">Post Score to X</button>
       <button id="btnCloseRec" data-i18n="btn_close">Close</button>
     </div>
   </div>
-  <div id="status" data-i18n="status_idle">Idle — local WebGPU inference (no video leaves your device)</div>
-  <footer data-i18n="footer">Developer showcase game powered by SkelLift WebGPU SDK. Geometric pose coordinates only — not for medical use.</footer>
+  <div id="status" data-i18n="status_idle">Idle — drag stage to orbit 3D camera. All pose inference runs locally via WebGPU.</div>
+  <footer data-i18n="footer">Developer 3D showcase game powered by SkelLift WebGPU SDK &amp; WebGL2 HDR bloom. Geometric pose coordinates only — not for medical use.</footer>
 
   <script type="module">
     import { createShowcaseController, createSynthAudio, createCanvasRecorder, drawWatermark, openXIntent } from './showcase_common.js';
-    import { drawGlowAvatar } from './avatar_renderer.js';
+    import { createWebGL3DScene, poseTo3DSkeleton, AVATAR_THEMES } from './webgl3d_scene.js';
     import { initShowcaseI18n } from './i18n.js';
 
     const I18N_DICT = {
       en: {
-        __title: 'NEON SLASH — SkelLift WebGPU Game Showcase',
+        __title: 'NEON SLASH 3D — SkelLift WebGL2 + WebGPU Showcase',
         nav_overview: 'Overview',
         nav_studio: 'Studio',
         nav_bench: 'Bench',
-        overlay_desc: 'Slash incoming energy orbs with dual cyan & magenta plasma blades and dodge red laser beams with your head. Works seated or standing — zero video upload.',
+        overlay_desc: 'Real-time WebGL2 HDR-bloom 3D armor avatar driven by KineLift-3D! Slice incoming 3D energy crystals with dual plasma sabers & record clips for X — zero video upload.',
         btn_start_cam: 'Start Camera (60s)',
-        btn_start_demo: 'Watch Demo Motion',
+        btn_loading: 'Starting...',
+        btn_start_demo: 'Play Demo Motion',
         btn_restart: 'Restart',
         btn_stop: 'Stop',
-        sel_bg_title: 'Camera background mode',
-        bg_avatar: 'Mode: Privacy Avatar (No Video)',
-        bg_avatar_dim: 'Mode: Dim Camera + Avatar',
-        bg_dim: 'Mode: Dim Camera Only',
-        bg_full: 'Mode: Full Camera',
-        bg_dark: 'Mode: Tunnel Only',
-        sel_avatar_title: 'Avatar style',
-        style_cyber: 'Avatar: Cyber Holo',
-        style_solar: 'Avatar: Solar Mech',
-        style_constellation: 'Avatar: Constellation',
+        sel_cam_title: 'Camera angle',
+        cam_dynamic: 'Camera: Dynamic 3D',
+        cam_hero34: 'Camera: Hero 3/4',
+        cam_front: 'Camera: Front Arena',
+        sel_theme_title: 'Avatar theme',
+        theme_cyber: 'Armor: Cyber Valkyrie',
+        theme_solar: 'Armor: Solar Mech',
+        theme_astral: 'Armor: Astral Prism',
+        btn_pip_on: 'Camera PiP: Corner',
+        btn_pip_off: 'Camera PiP: OFF',
         btn_rec: '● Record Clip',
         btn_rec_stop: '■ Stop Rec',
         btn_sound_on: 'Sound: ON',
         btn_sound_off: 'Sound: OFF',
-        rec_ready: 'Clip ready — save the video and attach it to your X post!',
+        rec_ready: '3D clip ready — save the video and attach it to your X post!',
         btn_save_clip: 'Save / Share Video',
         btn_post_x: 'Post Score to X',
         btn_close: 'Close',
-        status_idle: 'Idle — local WebGPU inference (no video leaves your device)',
+        status_idle: 'Idle — drag stage to orbit 3D camera. All pose inference runs locally via WebGPU.',
         status_stopped: 'Stopped. Press Start or Restart to play again.',
         status_no_rec: 'MediaRecorder is not supported in this browser.',
-        footer: 'Developer showcase game powered by SkelLift WebGPU SDK. Geometric pose coordinates only — not for medical use.',
+        footer: 'Developer 3D showcase game powered by SkelLift WebGPU SDK & WebGL2 HDR bloom. Geometric pose coordinates only — not for medical use.',
       },
       ja: {
-        __title: 'NEON SLASH — SkelLift WebGPU ゲームショーケース',
+        __title: 'NEON SLASH 3D — SkelLift WebGL2 + WebGPU ショーケース',
         nav_overview: '概要',
         nav_studio: 'スタジオ',
         nav_bench: '計測',
-        overlay_desc: 'シアンとマゼンタのプラズマブレードでエネルギーオーブを斬り、赤いレーザーを頭で回避！座ったままでも立っていても遊べます（映像送信ゼロ）。',
+        overlay_desc: 'KineLift-3D 駆動の WebGL2 HDR ブルーム 3D アーマーアバター！迫り来る 3D クリスタルを二刀流プラズマセイバーで斬り、X 用クリップを録画できます（映像送信ゼロ）。',
         btn_start_cam: 'カメラ開始 (60秒)',
-        btn_start_demo: 'デモ動作を見る',
+        btn_loading: '起動中...',
+        btn_start_demo: 'デモ動作で遊ぶ',
         btn_restart: 'リスタート',
         btn_stop: '停止',
-        sel_bg_title: '背景モード',
-        bg_avatar: 'モード: プライバシーアバター（映像なし）',
-        bg_avatar_dim: 'モード: 暗めカメラ + アバター',
-        bg_dim: 'モード: 暗めカメラのみ',
-        bg_full: 'モード: フルカメラ',
-        bg_dark: 'モード: トンネルのみ',
-        sel_avatar_title: 'アバタースタイル',
-        style_cyber: 'アバター: Cyber Holo',
-        style_solar: 'アバター: Solar Mech',
-        style_constellation: 'アバター: Constellation',
-        btn_rec: '● 録画する',
+        sel_cam_title: 'カメラアングル',
+        cam_dynamic: 'カメラ: ダイナミック 3D',
+        cam_hero34: 'カメラ: 斜め 3/4 ヒーロー',
+        cam_front: 'カメラ: 正面アリーナ',
+        sel_theme_title: 'アーマーテーマ',
+        theme_cyber: 'アーマー: Cyber Valkyrie',
+        theme_solar: 'アーマー: Solar Mech',
+        theme_astral: 'アーマー: Astral Prism',
+        btn_pip_on: '確認用 PiP: 左下表示',
+        btn_pip_off: '確認用 PiP: OFF',
+        btn_rec: '● 3D 録画する',
         btn_rec_stop: '■ 録画停止',
         btn_sound_on: 'サウンド: ON',
         btn_sound_off: 'サウンド: OFF',
-        rec_ready: '録画完了 — 動画を保存して X 投稿に添付してください！',
+        rec_ready: '3D クリップ録画完了 — 保存して X 投稿に添付してください！',
         btn_save_clip: '動画を保存 / 共有',
         btn_post_x: 'スコアを X に投稿',
         btn_close: '閉じる',
-        status_idle: '待機中 — ローカル WebGPU 推論（映像は端末外へ送信されません）',
+        status_idle: '待機中 — ドラッグで 3D カメラ回転可能。姿勢推論はすべてローカル WebGPU 実行です。',
         status_stopped: '停止しました。もう一度遊ぶにはスタートまたはリスタートを押してください。',
         status_no_rec: 'このブラウザは MediaRecorder 録画に対応していません。',
-        footer: 'SkelLift WebGPU SDK を用いた開発者向けゲームショーケースです。幾何学的な骨格座標のみを出力し、医療用途ではありません。',
+        footer: 'SkelLift WebGPU SDK と WebGL2 HDR ブルームを用いた開発者向け 3D ショーケースです。医療用途ではありません。',
       },
     };
 
     const video = document.getElementById('video');
-    const canvas = document.getElementById('fx');
-    const ctx = canvas.getContext('2d');
+    const glCanvas = document.getElementById('glCanvas');
     const stageWrap = document.getElementById('stageWrap');
     const startOverlay = document.getElementById('startOverlay');
     const overlayDesc = document.getElementById('overlayDesc');
@@ -236,8 +248,10 @@
     const hBest = document.getElementById('hBest');
     const hTime = document.getElementById('hTime');
     const hPerf = document.getElementById('hPerf');
-    const selBg = document.getElementById('selBg');
-    const selAvatarStyle = document.getElementById('selAvatarStyle');
+    const btnStartCam = document.getElementById('btnStartCam');
+    const selCamPreset = document.getElementById('selCamPreset');
+    const selTheme = document.getElementById('selTheme');
+    const btnPip = document.getElementById('btnPip');
     const btnRec = document.getElementById('btnRec');
     const btnMute = document.getElementById('btnMute');
     const recPanel = document.getElementById('recPanel');
@@ -247,26 +261,31 @@
     let bestScore = Number(localStorage.getItem(BEST_KEY) || 0);
     hBest.textContent = String(bestScore);
 
+    let scene3d = null;
+    try {
+      scene3d = createWebGL3DScene(glCanvas);
+    } catch (err) {
+      statusEl.textContent = `WebGL2 error: ${err?.message || err}`;
+    }
+
+    // Offscreen 2D compositing canvas used ONLY during recording so preserveDrawingBuffer=false stays crisp.
+    const recCanvas = document.createElement('canvas');
+    recCanvas.width = 1280;
+    recCanvas.height = 720;
+    const recCtx = recCanvas.getContext('2d');
+
     const audio = createSynthAudio();
     const recorder = createCanvasRecorder({
-      canvasEl: canvas,
+      canvasEl: recCanvas,
       getAudioStream: () => audio.getAudioStream(),
       fps: 30,
     });
-    const syncDynamicButtons = () => {
-      if (!i18n) return;
-      btnRec.textContent = recorder.isRecording() ? i18n.t('btn_rec_stop') : i18n.t('btn_rec');
-      btnMute.textContent = audio.isMuted() ? i18n.t('btn_sound_off') : i18n.t('btn_sound_on');
-    };
-    let i18n = null;
-    i18n = initShowcaseI18n(I18N_DICT, {
-      toggleBtnEl: document.getElementById('btnLang'),
-      onLangChange: () => syncDynamicButtons(),
-    });
+
+    let showPip = false;
+    let themeKey = 'cyber';
+    let cameraPreset = 'dynamic';
     let lastClip = null;
     let lastFps = 0;
-    let bgMode = 'avatar';
-    let avatarStyle = 'cyber';
     let roundActive = false;
     let roundStartMs = 0;
     const ROUND_SEC = 60;
@@ -278,29 +297,95 @@
     let lastSpawnMs = 0;
     let lastLaserMs = 0;
     let shake = 0;
-    let lastKpts = null;
+    let bloomBoost = 0;
+    let skel3d = null;
+    let activeTracking = false;
+    let hasKineLift3d = false;
 
     const orbs = [];
     const lasers = [];
     const particles = [];
     const rings = [];
-    const popups = [];
     const trails = { L: [], R: [] };
+
+    // Interactive drag-to-orbit on 3D canvas
+    const orbit = { yaw: 0, pitch: 0.14, zoom: 1.0 };
+    let drag = null;
+    glCanvas.addEventListener('pointerdown', (ev) => {
+      drag = { x: ev.clientX, y: ev.clientY, yaw: orbit.yaw, pitch: orbit.pitch };
+      glCanvas.setPointerCapture(ev.pointerId);
+    });
+    glCanvas.addEventListener('pointermove', (ev) => {
+      if (!drag) return;
+      orbit.yaw = Math.max(-1.6, Math.min(1.6, drag.yaw - (ev.clientX - drag.x) * 0.008));
+      orbit.pitch = Math.max(-0.2, Math.min(0.9, drag.pitch + (ev.clientY - drag.y) * 0.006));
+    });
+    glCanvas.addEventListener('pointerup', () => { drag = null; });
+    glCanvas.addEventListener('pointercancel', () => { drag = null; });
+    glCanvas.addEventListener('dblclick', () => { orbit.yaw = 0; orbit.pitch = 0.14; orbit.zoom = 1.0; });
+    glCanvas.addEventListener('wheel', (ev) => {
+      ev.preventDefault();
+      orbit.zoom = Math.max(0.62, Math.min(1.8, orbit.zoom * (ev.deltaY > 0 ? 1.06 : 0.94)));
+    }, { passive: false });
+
+    let i18n = null;
+    const syncDynamicButtons = (tFn = i18n?.t) => {
+      if (!tFn) return;
+      btnRec.textContent = recorder.isRecording() ? tFn('btn_rec_stop') : tFn('btn_rec');
+      btnMute.textContent = audio.isMuted() ? tFn('btn_sound_off') : tFn('btn_sound_on');
+      btnPip.textContent = showPip ? tFn('btn_pip_on') : tFn('btn_pip_off');
+    };
+    i18n = initShowcaseI18n(I18N_DICT, {
+      toggleBtnEl: document.getElementById('btnLang'),
+      onLangChange: (_lang, tFn) => syncDynamicButtons(tFn),
+    });
 
     function resize() {
       const rect = stageWrap.getBoundingClientRect();
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      canvas.width = Math.max(320, Math.floor(rect.width * dpr));
-      canvas.height = Math.max(240, Math.floor(rect.height * dpr));
-      applyBg();
-    }
-    function applyBg() {
-      if (bgMode === 'avatar' || bgMode === 'dark') video.style.opacity = '0';
-      else if (bgMode === 'avatar-dim' || bgMode === 'dim') video.style.opacity = '0.26';
-      else video.style.opacity = '0.88';
+      const w = Math.max(320, Math.floor(rect.width * dpr));
+      const h = Math.max(240, Math.floor(rect.height * dpr));
+      if (scene3d) scene3d.resize(w, h);
     }
     window.addEventListener('resize', resize);
     resize();
+
+    function buildIdleHeroSkeleton(tSec) {
+      const b = Math.sin(tSec * 2.0) * 0.03;
+      const sway = Math.sin(tSec * 1.1) * 0.04;
+      const wristWaveL = Math.sin(tSec * 1.8) * 0.08;
+      const wristWaveR = Math.cos(tSec * 1.5) * 0.08;
+      return [
+        { x: sway * 0.5, y: 1.72 + b, z: 0.06, score: 1 },
+        { x: sway * 0.5 - 0.04, y: 1.75 + b, z: 0.08, score: 1 },
+        { x: sway * 0.5 + 0.04, y: 1.75 + b, z: 0.08, score: 1 },
+        { x: sway * 0.5 - 0.10, y: 1.72 + b, z: 0.0, score: 1 },
+        { x: sway * 0.5 + 0.10, y: 1.72 + b, z: 0.0, score: 1 },
+        { x: -0.24, y: 1.44 + b, z: 0.0, score: 1 },
+        { x: 0.24, y: 1.44 + b, z: 0.0, score: 1 },
+        { x: -0.44, y: 1.24 + b, z: 0.10, score: 1 },
+        { x: 0.44, y: 1.24 + b, z: 0.10, score: 1 },
+        { x: -0.60, y: 1.12 + wristWaveL, z: 0.34, score: 1 },
+        { x: 0.60, y: 1.12 + wristWaveR, z: 0.34, score: 1 },
+        { x: -0.14, y: 0.96 + b * 0.4, z: 0.0, score: 1 },
+        { x: 0.14, y: 0.96 + b * 0.4, z: 0.0, score: 1 },
+        { x: -0.18, y: 0.52, z: 0.03, score: 1 },
+        { x: 0.18, y: 0.52, z: 0.03, score: 1 },
+        { x: -0.20, y: 0.06, z: 0.0, score: 1 },
+        { x: 0.20, y: 0.06, z: 0.0, score: 1 },
+      ];
+    }
+
+    function distPointToSegment3D(p, a, b) {
+      const abx = b[0] - a[0], aby = b[1] - a[1], abz = b[2] - a[2];
+      const apx = p[0] - a[0], apy = p[1] - a[1], apz = p[2] - a[2];
+      const denom = abx * abx + aby * aby + abz * abz;
+      const t = denom > 1e-6 ? Math.max(0, Math.min(1, (apx * abx + apy * aby + apz * abz) / denom)) : 0;
+      const cx = a[0] + abx * t - p[0];
+      const cy = a[1] + aby * t - p[1];
+      const cz = a[2] + abz * t - p[2];
+      return Math.hypot(cx, cy, cz);
+    }
 
     function resetGame() {
       score = 0;
@@ -312,12 +397,11 @@
       lasers.length = 0;
       particles.length = 0;
       rings.length = 0;
-      popups.length = 0;
       trails.L.length = 0;
       trails.R.length = 0;
       roundStartMs = performance.now();
       lastSpawnMs = roundStartMs - 500;
-      lastLaserMs = roundStartMs + 4000;
+      lastLaserMs = roundStartMs + 5500;
       roundActive = true;
       startOverlay.style.display = 'none';
       hScore.textContent = '0';
@@ -325,145 +409,56 @@
       hTime.textContent = String(ROUND_SEC);
     }
 
-    function spawnBurst(x, y, color, count = 26) {
+    function spawnBurst3D(x, y, z, color, count = 20) {
       for (let i = 0; i < count; i++) {
-        const a = Math.random() * Math.PI * 2;
-        const sp = 140 + Math.random() * 520;
+        const th = Math.random() * Math.PI * 2;
+        const ph = (Math.random() - 0.3) * Math.PI;
+        const sp = 2.0 + Math.random() * 5.2;
         particles.push({
-          x, y,
-          vx: Math.cos(a) * sp,
-          vy: Math.sin(a) * sp,
-          life: 0.45 + Math.random() * 0.4,
+          x, y, z,
+          vx: Math.cos(th) * Math.cos(ph) * sp,
+          vy: Math.sin(ph) * sp + 1.8,
+          vz: Math.sin(th) * Math.cos(ph) * sp,
+          rx: Math.random() * 6,
+          ry: Math.random() * 6,
+          life: 0.45 + Math.random() * 0.45,
           age: 0,
-          size: 2.5 + Math.random() * 5.5,
+          size: 0.06 + Math.random() * 0.09,
           color,
         });
       }
-      rings.push({ x, y, r: 16, maxR: 135, age: 0, life: 0.42, color });
+      rings.push({ x, y, z, maxR: 1.8, age: 0, life: 0.42, color });
     }
 
-    function drawTunnel(w, h, tSec) {
-      const vpX = w * 0.5;
-      const vpY = h * 0.46;
-      const bgGrad = ctx.createRadialGradient(vpX, vpY, 10, vpX, vpY, Math.max(w, h) * 0.75);
-      if (bgMode === 'dark' || bgMode === 'avatar') {
-        bgGrad.addColorStop(0, '#131d47');
-        bgGrad.addColorStop(0.55, '#070b1e');
-        bgGrad.addColorStop(1, '#02040a');
-      } else {
-        bgGrad.addColorStop(0, 'rgba(20, 32, 78, 0.52)');
-        bgGrad.addColorStop(1, 'rgba(2, 4, 12, 0.72)');
-      }
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, w, h);
-
-      ctx.save();
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
-      ctx.lineWidth = Math.max(1, w / 900);
-      // Perspective rays
-      for (let i = 0; i < 16; i++) {
-        const ang = (i / 16) * Math.PI * 2;
-        ctx.beginPath();
-        ctx.moveTo(vpX, vpY);
-        ctx.lineTo(vpX + Math.cos(ang) * w * 0.85, vpY + Math.sin(ang) * h * 0.85);
-        ctx.stroke();
-      }
-      // Advancing neon rings
-      const speed = 0.75;
-      for (let k = 0; k < 7; k++) {
-        const p = ((tSec * speed + k / 7) % 1);
-        const z = p * p;
-        const rx = w * 0.62 * z;
-        const ry = h * 0.58 * z;
-        ctx.strokeStyle = k % 2 === 0
-          ? `rgba(34, 211, 238, ${0.08 + z * 0.35})`
-          : `rgba(244, 114, 182, ${0.06 + z * 0.28})`;
-        ctx.lineWidth = 1 + z * 2.5;
-        ctx.strokeRect(vpX - rx, vpY - ry, rx * 2, ry * 2);
-      }
-      ctx.restore();
-    }
-
-    function drawTrail(pts, color) {
-      if (pts.length < 2) return;
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.lineCap = 'round';
-      for (let i = 1; i < pts.length; i++) {
-        const a = pts[i - 1];
-        const b = pts[i];
-        const frac = i / pts.length;
-        ctx.strokeStyle = color;
-        ctx.globalAlpha = frac * 0.82;
-        ctx.lineWidth = frac * 22;
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
-
-        ctx.strokeStyle = '#ffffff';
-        ctx.globalAlpha = frac * 0.65;
-        ctx.lineWidth = frac * 6;
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    function drawOrbScreen(o, w, h) {
-      const vpX = w * 0.5;
-      const vpY = h * 0.46;
-      const s = 0.12 + o.z * o.z * 0.88;
-      const sx = vpX + o.tx * w * 0.46 * s;
-      const sy = vpY + o.ty * h * 0.44 * s;
-      const r = (Math.min(w, h) * 0.016) + o.z * o.z * (Math.min(w, h) * 0.064);
-      const col = o.kind === 'cyan' ? '#22d3ee' : (o.kind === 'pink' ? '#f472b6' : '#fbbf24');
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      const grad = ctx.createRadialGradient(sx, sy, r * 0.1, sx, sy, r * 1.9);
-      grad.addColorStop(0, '#ffffff');
-      grad.addColorStop(0.32, col);
-      grad.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(sx, sy, r * 1.9, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2 + o.z * 2;
-      ctx.globalAlpha = 0.8;
-      ctx.beginPath();
-      ctx.arc(sx, sy, r * 0.72, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-      return { sx, sy, r, col };
+    function getSaberSegment(sk, elIdx, wrIdx) {
+      const el = sk[elIdx], wr = sk[wrIdx];
+      const dx = wr.x - el.x, dy = wr.y - el.y, dz = wr.z - el.z;
+      const len = Math.hypot(dx, dy, dz) || 1;
+      const ux = dx / len, uy = dy / len, uz = dz / len;
+      return {
+        base: [wr.x, wr.y, wr.z],
+        tip: [wr.x + ux * 0.98, wr.y + uy * 0.98, wr.z + uz * 0.98],
+      };
     }
 
     let lastRenderMs = performance.now();
     function tick(now) {
       const dt = Math.min(0.05, (now - lastRenderMs) * 0.001);
       lastRenderMs = now;
-      const w = canvas.width;
-      const h = canvas.height;
       const tSec = now * 0.001;
+      const theme = AVATAR_THEMES[themeKey] || AVATAR_THEMES.cyber;
 
-      ctx.save();
-      if (shake > 0.2) {
-        ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
-        shake *= Math.pow(0.04, dt);
-      } else {
-        shake = 0;
-      }
+      const curSk = activeTracking && skel3d ? skel3d : buildIdleHeroSkeleton(tSec);
 
-      drawTunnel(w, h, tSec);
+      // Update saber ribbon trails
+      const sL = getSaberSegment(curSk, 7, 9);
+      const sR = getSaberSegment(curSk, 8, 10);
+      trails.L.push(sL);
+      trails.R.push(sR);
+      if (trails.L.length > 18) trails.L.shift();
+      if (trails.R.length > 18) trails.R.shift();
 
-      // Draw glowing privacy avatar behind orbs & plasma blades
-      if ((bgMode === 'avatar' || bgMode === 'avatar-dim') && lastKpts) {
-        drawGlowAvatar(ctx, lastKpts, w, h, avatarStyle, tSec, { alpha: 0.9 });
-      }
-
-      // Update & draw game entities
+      // Update game state
       if (roundActive) {
         const elapsed = (now - roundStartMs) * 0.001;
         const rem = Math.max(0, ROUND_SEC - elapsed);
@@ -480,88 +475,58 @@
           overlayDesc.textContent = `FINISH! SCORE ${score} / MAX COMBO ${maxCombo}x / HIT ${hitCount} / MISS ${missCount}`;
           startOverlay.style.display = 'flex';
         } else {
-          const interval = Math.max(520, 1180 - elapsed * 8.5);
+          const interval = Math.max(580, 1240 - elapsed * 8.0);
           if (now - lastSpawnMs >= interval) {
             lastSpawnMs = now;
             const r = Math.random();
             const kind = r < 0.44 ? 'cyan' : (r < 0.88 ? 'pink' : 'gold');
             orbs.push({
-              tx: kind === 'cyan' ? -0.58 + Math.random() * 0.52 : (kind === 'pink' ? 0.06 + Math.random() * 0.52 : (Math.random() - 0.5) * 0.7),
-              ty: -0.46 + Math.random() * 0.72,
-              z: 0,
-              speed: 0.48 + Math.random() * 0.18 + elapsed * 0.003,
+              x: kind === 'cyan' ? -1.15 + Math.random() * 0.9 : (kind === 'pink' ? 0.25 + Math.random() * 0.9 : (Math.random() - 0.5) * 1.4),
+              y: 0.95 + Math.random() * 1.05,
+              z: -16.0,
+              speed: 7.0 + Math.random() * 2.2 + elapsed * 0.04,
+              radius: 0.32,
+              spin: Math.random() * 6.28,
               kind,
             });
           }
-          if (now - lastLaserMs >= 9500) {
+          if (now - lastLaserMs >= 10000) {
             lastLaserMs = now;
-            lasers.push({ side: Math.random() < 0.5 ? 'left' : 'right', z: 0, speed: 0.44, dodged: true, checked: false });
+            lasers.push({ side: Math.random() < 0.5 ? 'left' : 'right', z: -18.0, speed: 6.4, checked: false });
           }
         }
       }
 
-      // Update wrist blades
-      const lWr = lastKpts?.[9];
-      const rWr = lastKpts?.[10];
-      const nose = lastKpts?.[0];
-      const pushTrail = (key, pt) => {
-        if (pt && pt.score >= 0.25) {
-          trails[key].push({ x: pt.x * w, y: pt.y * h });
-          if (trails[key].length > 14) trails[key].shift();
-        } else if (trails[key].length > 0) {
-          trails[key].shift();
-        }
-      };
-      pushTrail('L', lWr);
-      pushTrail('R', rWr);
-
-      // Lasers (dodge with head)
+      // Move lasers & check head dodge
+      const nose = curSk[0];
       for (let i = lasers.length - 1; i >= 0; i--) {
         const lz = lasers[i];
         lz.z += lz.speed * dt;
-        const alpha = 0.2 + lz.z * 0.75;
-        const x0 = lz.side === 'left' ? 0 : w * 0.52;
-        const x1 = lz.side === 'left' ? w * 0.48 : w;
-        const barH = 12 + lz.z * 48;
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.fillStyle = `rgba(248, 113, 113, ${alpha * 0.35})`;
-        ctx.fillRect(x0, 0, x1 - x0, h);
-        ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
-        ctx.fillRect(x0, h * 0.28 - barH * 0.2, x1 - x0, barH * 0.4);
-        ctx.restore();
-
-        if (!lz.checked && lz.z >= 0.92) {
+        if (!lz.checked && lz.z >= -0.3) {
           lz.checked = true;
-          const nx = nose && nose.score >= 0.25 ? nose.x : 0.5;
-          const inDanger = (lz.side === 'left' && nx < 0.46) || (lz.side === 'right' && nx > 0.54);
+          const inDanger = (lz.side === 'left' && nose.x < -0.18) || (lz.side === 'right' && nose.x > 0.18);
           if (inDanger && roundActive) {
             combo = 0;
-            missCount++;
-            shake = 18;
+            missCount += 1;
+            shake = 0.24;
             audio.playMiss();
-            popups.push({ x: nx * w, y: h * 0.25, text: 'DODGE!', color: '#f87171', age: 0, life: 0.7 });
             hCombo.textContent = '0x';
           }
         }
-        if (lz.z > 1.08) lasers.splice(i, 1);
+        if (lz.z > 3.5) lasers.splice(i, 1);
       }
 
-      // Orbs
+      // Move 3D orbs & check 3D saber segment collisions
       for (let i = orbs.length - 1; i >= 0; i--) {
         const o = orbs[i];
         o.z += o.speed * dt;
-        const { sx, sy, r, col } = drawOrbScreen(o, w, h);
-
         let hit = false;
-        if (roundActive && o.z >= 0.62 && o.z <= 1.04) {
-          const hitRad = r * 1.65;
-          const testWr = (pt) => pt && pt.score >= 0.25 && Math.hypot(pt.x * w - sx, pt.y * h - sy) <= hitRad;
-          if (o.kind === 'gold') hit = testWr(lWr) || testWr(rWr);
-          else if (o.kind === 'cyan') hit = testWr(lWr) || testWr(rWr);
-          else hit = testWr(rWr) || testWr(lWr);
+        if (roundActive && o.z >= -1.65 && o.z <= 1.35) {
+          const hitRad = o.radius + 0.56;
+          const dL = distPointToSegment3D([o.x, o.y, o.z], sL.base, sL.tip);
+          const dR = distPointToSegment3D([o.x, o.y, o.z], sR.base, sR.tip);
+          if (dL <= hitRad || dR <= hitRad) hit = true;
         }
-
         if (hit) {
           combo += 1;
           maxCombo = Math.max(maxCombo, combo);
@@ -571,15 +536,16 @@
           score += pts;
           hScore.textContent = String(score);
           hCombo.textContent = `${combo}x`;
-          shake = Math.min(18, 6 + combo * 0.4);
-          spawnBurst(sx, sy, col, o.kind === 'gold' ? 36 : 24);
-          popups.push({ x: sx, y: sy, text: `+${pts}`, color: col, age: 0, life: 0.65 });
+          shake = Math.min(0.22, 0.08 + combo * 0.006);
+          bloomBoost = Math.min(0.75, bloomBoost + 0.36);
+          const col = o.kind === 'cyan' ? theme.saberL : (o.kind === 'pink' ? theme.saberR : [1.0, 0.84, 0.18]);
+          spawnBurst3D(o.x, o.y, o.z, col, o.kind === 'gold' ? 28 : 18);
           if (o.kind === 'gold') audio.playGold();
           else audio.playSlash(combo);
           orbs.splice(i, 1);
           continue;
         }
-        if (o.z > 1.08) {
+        if (o.z > 3.2) {
           if (roundActive) {
             combo = 0;
             missCount += 1;
@@ -589,85 +555,74 @@
         }
       }
 
-      // Draw plasma blades + wrist cores
-      drawTrail(trails.L, '#22d3ee');
-      drawTrail(trails.R, '#f472b6');
-      for (const [pt, col] of [[lWr, '#22d3ee'], [rWr, '#f472b6']]) {
-        if (!pt || pt.score < 0.25) continue;
-        const x = pt.x * w, y = pt.y * h;
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        const g = ctx.createRadialGradient(x, y, 4, x, y, 36);
-        g.addColorStop(0, '#fff');
-        g.addColorStop(0.35, col);
-        g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(x, y, 36, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-
-      // Shockwave rings
-      for (let i = rings.length - 1; i >= 0; i--) {
-        const rg = rings[i];
-        rg.age += dt;
-        const p = rg.age / rg.life;
-        if (p >= 1) { rings.splice(i, 1); continue; }
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = 1 - p;
-        ctx.strokeStyle = rg.color;
-        ctx.lineWidth = (1 - p) * 10;
-        ctx.beginPath();
-        ctx.arc(rg.x, rg.y, rg.r + p * rg.maxR, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // Particles
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
+      // Physics for 3D crystal shard particles & shockwave rings
       for (let i = particles.length - 1; i >= 0; i--) {
         const pt = particles[i];
         pt.age += dt;
         if (pt.age >= pt.life) { particles.splice(i, 1); continue; }
         pt.x += pt.vx * dt;
         pt.y += pt.vy * dt;
-        pt.vx *= Math.pow(0.18, dt);
-        pt.vy = pt.vy * Math.pow(0.18, dt) + 280 * dt;
-        ctx.globalAlpha = 1 - pt.age / pt.life;
-        ctx.fillStyle = pt.color;
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, pt.size * (1 - pt.age / pt.life * 0.5), 0, Math.PI * 2);
-        ctx.fill();
+        pt.z += pt.vz * dt;
+        pt.vy -= 9.5 * dt;
+        if (pt.y < 0.04) { pt.y = 0.04; pt.vy *= -0.45; pt.vx *= 0.72; pt.vz *= 0.72; }
+        pt.rx += dt * 7;
+        pt.ry += dt * 9;
       }
-      ctx.restore();
+      for (let i = rings.length - 1; i >= 0; i--) {
+        const rg = rings[i];
+        rg.age += dt;
+        if (rg.age >= rg.life) rings.splice(i, 1);
+      }
 
-      // Score popups
-      ctx.save();
-      ctx.textAlign = 'center';
-      ctx.font = '800 28px -apple-system, BlinkMacSystemFont, sans-serif';
-      for (let i = popups.length - 1; i >= 0; i--) {
-        const pp = popups[i];
-        pp.age += dt;
-        if (pp.age >= pp.life) { popups.splice(i, 1); continue; }
-        pp.y -= 70 * dt;
-        ctx.globalAlpha = 1 - pp.age / pp.life;
-        ctx.fillStyle = pp.color;
-        ctx.fillText(pp.text, pp.x, pp.y);
+      shake = shake > 0.005 ? shake * Math.pow(0.02, dt) : 0;
+      bloomBoost = bloomBoost > 0.01 ? bloomBoost * Math.pow(0.04, dt) : 0;
+
+      if (scene3d) {
+        scene3d.render({
+          timeSec: tSec,
+          theme: themeKey,
+          skeleton: curSk,
+          showSabers: true,
+          trails,
+          orbs,
+          lasers,
+          rings,
+          particles,
+          shake,
+          bloomBoost,
+          cameraPreset,
+          orbitYaw: orbit.yaw,
+          orbitPitch: orbit.pitch,
+          orbitZoom: orbit.zoom,
+          scrollSpeed: roundActive ? 4.2 : 1.6,
+        });
       }
-      ctx.restore();
-      // Burn subtle scoreboard + SkelLift watermark into canvas for recorded X clips
-      if (recorder.isRecording()) {
-        ctx.save();
-        ctx.font = `800 ${Math.max(16, Math.round(w / 46))}px -apple-system, BlinkMacSystemFont, sans-serif`;
-        ctx.fillStyle = 'rgba(248,250,252,0.92)';
-        ctx.fillText(`SCORE ${score}   COMBO ${combo}x   ${lastFps} FPS`, 22, 38);
-        ctx.restore();
+
+      // Synchronously composite WebGL2 frame onto recCanvas while recording (safe with preserveDrawingBuffer:false)
+      if (recorder.isRecording() && recCtx) {
+        const rw = recCanvas.width, rh = recCanvas.height;
+        recCtx.clearRect(0, 0, rw, rh);
+        recCtx.drawImage(glCanvas, 0, 0, rw, rh);
+        if (showPip && video.readyState >= 2 && video.videoWidth > 0) {
+          const pw = Math.round(rw * 0.19);
+          const ph = Math.round((video.videoHeight / video.videoWidth) * pw);
+          const px = 22, py = rh - ph - 22;
+          recCtx.save();
+          recCtx.translate(px + pw, py);
+          recCtx.scale(-1, 1);
+          recCtx.drawImage(video, 0, 0, pw, ph);
+          recCtx.restore();
+          recCtx.strokeStyle = '#22d3ee';
+          recCtx.lineWidth = 3;
+          recCtx.strokeRect(px, py, pw, ph);
+        }
+        recCtx.save();
+        recCtx.font = '800 28px -apple-system, BlinkMacSystemFont, sans-serif';
+        recCtx.fillStyle = 'rgba(248,250,252,0.95)';
+        recCtx.fillText(`SCORE ${score}   COMBO ${combo}x   ${lastFps} FPS`, 28, 44);
+        recCtx.restore();
+        drawWatermark(recCtx, rw, rh, hasKineLift3d ? 'REC • KineLift-3D' : 'REC • WebGL2 3D');
       }
-      drawWatermark(ctx, w, h, recorder.isRecording() ? 'REC' : '');
-      ctx.restore();
 
       requestAnimationFrame(tick);
     }
@@ -691,19 +646,56 @@
       videoEl: video,
       filter: 'snappy',
       onFrame(f) {
-        lastKpts = f.keypoints;
+        activeTracking = true;
+        hasKineLift3d = Boolean(f.keypoints3d);
+        skel3d = poseTo3DSkeleton(f.keypoints, f.keypoints3d, skel3d);
         lastFps = f.fps;
         hPerf.textContent = f.gpuMs > 0 ? `${f.fps} / ${f.gpuMs.toFixed(1)}ms` : `${f.fps} FPS`;
       },
       onStatus(msg) { statusEl.textContent = msg; },
     });
 
-    document.getElementById('btnStartCam').onclick = async () => { audio.unlock(); await ctrl.startCamera(); resetGame(); };
-    document.getElementById('btnStartDemo').onclick = () => { audio.unlock(); ctrl.startDemo(); resetGame(); };
-    document.getElementById('btnPlayAgain').onclick = () => { audio.unlock(); if (!ctrl.isRunning()) ctrl.startDemo(); resetGame(); };
-    document.getElementById('btnStop').onclick = () => { roundActive = false; if (recorder.isRecording()) finishRecording(); ctrl.stop(); startOverlay.style.display = 'flex'; overlayDesc.textContent = i18n.t('status_stopped'); };
-    selBg.onchange = () => { bgMode = selBg.value; applyBg(); };
-    selAvatarStyle.onchange = () => { avatarStyle = selAvatarStyle.value; };
+    // Warm up WASM + WebGPU models in background so 1-click Start Camera finishes fast.
+    ctrl.preload();
+
+    btnStartCam.onclick = async () => {
+      audio.unlock();
+      btnStartCam.disabled = true;
+      btnStartCam.textContent = i18n.t('btn_loading');
+      try {
+        const ok = await ctrl.startCamera();
+        if (ok) resetGame();
+      } finally {
+        btnStartCam.disabled = false;
+        btnStartCam.textContent = i18n.t('btn_start_cam');
+      }
+    };
+    document.getElementById('btnStartDemo').onclick = () => {
+      audio.unlock();
+      ctrl.startDemo();
+      resetGame();
+    };
+    document.getElementById('btnPlayAgain').onclick = () => {
+      audio.unlock();
+      if (!ctrl.isRunning()) ctrl.startDemo();
+      resetGame();
+    };
+    document.getElementById('btnStop').onclick = () => {
+      roundActive = false;
+      activeTracking = false;
+      skel3d = null;
+      if (recorder.isRecording()) finishRecording();
+      ctrl.stop();
+      startOverlay.style.display = 'flex';
+      overlayDesc.textContent = i18n.t('status_stopped');
+    };
+    selCamPreset.onchange = () => { cameraPreset = selCamPreset.value; };
+    selTheme.onchange = () => { themeKey = selTheme.value; };
+    btnPip.onclick = () => {
+      showPip = !showPip;
+      video.style.opacity = showPip ? '0.92' : '0';
+      btnPip.textContent = showPip ? i18n.t('btn_pip_on') : i18n.t('btn_pip_off');
+    };
     btnRec.onclick = async () => {
       audio.unlock();
       if (!recorder.isSupported()) {
@@ -722,14 +714,14 @@
     };
     document.getElementById('btnSaveClip').onclick = async () => {
       const text = i18n.getLang() === 'ja'
-        ? `発光プライバシーアバターで NEON SLASH をプレイ！スコア ${score}（最大 ${maxCombo}x）をブラウザ上 WebGPU ${lastFps} FPS で実行 #SkelLift #WebGPU`
-        : `Played NEON SLASH with my glowing privacy avatar — Score ${score} (Max ${maxCombo}x) at ${lastFps} FPS locally on WebGPU! #SkelLift #WebGPU`;
-      await recorder.saveOrShare(lastClip, `skellift_neon_slash_${score}`, text);
+        ? `WebGL2 3D HDR ブルームアバターで NEON SLASH 3D をプレイ！スコア ${score}（最大 ${maxCombo}x）をブラウザ上 WebGPU ${lastFps} FPS で実行 #SkelLift #WebGPU`
+        : `Played NEON SLASH 3D with a WebGL2 HDR-bloom armored avatar — Score ${score} (Max ${maxCombo}x) at ${lastFps} FPS locally on WebGPU! #SkelLift #WebGPU`;
+      await recorder.saveOrShare(lastClip, `skellift_neon_slash_3d_${score}`, text);
     };
     document.getElementById('btnPostX').onclick = () => {
       const text = i18n.getLang() === 'ja'
-        ? `発光プライバシーアバターで NEON SLASH をプレイ — スコア ${score}（最大 ${maxCombo}x）、ブラウザ完結 WebGPU ${lastFps} FPS（映像送信ゼロ）！`
-        : `Just played NEON SLASH with a glowing privacy avatar — Score ${score} (Max ${maxCombo}x) running 100% locally in the browser at ${lastFps} FPS (zero video upload)!`;
+        ? `WebGL2 3D + KineLift-3D で NEON SLASH 3D をプレイ — スコア ${score}（最大 ${maxCombo}x）、ブラウザ完結 ${lastFps} FPS（映像送信ゼロ）！`
+        : `Just played NEON SLASH 3D with a real-time WebGL2 3D armored avatar — Score ${score} (Max ${maxCombo}x) at ${lastFps} FPS locally (zero video upload)!`;
       openXIntent({
         text,
         url: 'https://caphtech.github.io/skellift/demo/neon_slash.html',

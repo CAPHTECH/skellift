@@ -891,31 +891,50 @@
     }
 
     async function startCamera() {
+      const btnCam = document.getElementById('btnCam');
+      btnCam.disabled = true;
       try {
         stopAll();
+        const myGen = ++loopGen;
         hideSnapPreview();
         const deviceId = selCam.value;
         const base = deviceId ? { deviceId: { exact: deviceId } } : {};
+        let nextStream;
         try {
-          stream = await navigator.mediaDevices.getUserMedia({
+          nextStream = await navigator.mediaDevices.getUserMedia({
             video: { ...base, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } },
             audio: false,
           });
         } catch {
-          stream = await navigator.mediaDevices.getUserMedia({ video: deviceId ? { deviceId: { exact: deviceId } } : true, audio: false });
+          nextStream = await navigator.mediaDevices.getUserMedia({ video: deviceId ? { deviceId: { exact: deviceId } } : true, audio: false });
         }
-        const track = stream.getVideoTracks()[0];
-        await refreshCameras(track?.getSettings?.().deviceId || deviceId);
+        if (myGen !== loopGen) {
+          nextStream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        stream = nextStream;
         video.srcObject = stream;
         sourceKind = 'camera';
         syncMirrorClass();
         await video.play();
+        if (myGen !== loopGen) {
+          stopAll();
+          return;
+        }
+        const track = stream.getVideoTracks()[0];
+        await refreshCameras(track?.getSettings?.().deviceId || deviceId);
+        if (myGen !== loopGen) {
+          stopAll();
+          return;
+        }
         stageBadge.textContent = 'ライブ解析中';
         statusMsg.textContent = '全身または上半身が映る位置に立って、Before / After を撮影してください。';
         await startInferenceLoop();
       } catch (e) {
         stopAll();
         statusMsg.textContent = 'カメラ起動エラー: ' + (e?.message || e);
+      } finally {
+        btnCam.disabled = false;
       }
     }
 

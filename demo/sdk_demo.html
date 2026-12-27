@@ -75,7 +75,7 @@
       border-radius: 12px;
       overflow: hidden;
     }
-    video, canvas {
+    .stage > video, .stage > canvas {
       position: absolute;
       inset: 0;
       width: 100%;
@@ -182,6 +182,7 @@
     const mHip3d = document.getElementById('mHip3d');
 
     let pipe = null;
+    let pipelinePromise = null;
     let stream = null;
     let running = false;
     let sessionGen = 0;
@@ -207,40 +208,49 @@
       return null;
     }
 
-    async function ensurePipeline() {
-      const wantMode = selVideoMode.value;
+    async function ensurePipeline(wantMode = selVideoMode.value) {
       if (pipe && loadedMode === wantMode) return pipe;
+      if (pipelinePromise && loadedMode === wantMode) return pipelinePromise;
       if (pipe) {
         pipe.dispose();
         pipe = null;
       }
-
-      log('アセット確認・SDK 初期化中...');
-      const poseUrl = await findFirstAvailable([
-        './kineflow_v2_1_commercial.kfw',
-        './kineflow_v1_static.kfw',
-      ]);
-      if (!poseUrl) {
-        throw new Error('利用可能な公開・商用 .kfw モデルが見つかりません。');
-      }
-      const detUrl = await findFirstAvailable(['./kinedet_nano_v2_1.kdet', './kinedet_nano.kdet']);
-      const liftUrl = await findFirstAvailable(['./kinelift_3d.k3d']);
-
-      loadedModelName = poseUrl.replace('./', '');
-      pipe = await createSkelLift({
-        wasmModuleUrl: '../engine/pkg/skellift_webgpu.js',
-        poseModelUrl: poseUrl,
-        detectorModelUrl: detUrl || undefined,
-        lifter3dModelUrl: liftUrl || undefined,
-        filter: selFilter.value,
-        videoMode: wantMode,
-      });
       loadedMode = wantMode;
-      mModel.textContent = loadedModelName;
-      mVer.textContent = `v${pipe.modelVersion} (${pipe.inputWidth}x${pipe.inputHeight})`;
-      mMode.textContent = pipe.resolvedVideoMode;
-      log(`初期化完了: ${loadedModelName} / det=${pipe.hasDetector} / 3d=${pipe.hasLifter3D}`);
-      return pipe;
+      pipelinePromise = (async () => {
+        log('アセット確認・SDK 初期化中...');
+        const poseUrl = await findFirstAvailable([
+          './kineflow_v2_1_commercial.kfw',
+          './kineflow_v1_static.kfw',
+        ]);
+        if (!poseUrl) {
+          throw new Error('利用可能な公開・商用 .kfw モデルが見つかりません。');
+        }
+        const detUrl = await findFirstAvailable(['./kinedet_nano_v2_1.kdet', './kinedet_nano.kdet']);
+        const liftUrl = await findFirstAvailable(['./kinelift_3d.k3d']);
+
+        loadedModelName = poseUrl.replace('./', '');
+        const created = await createSkelLift({
+          wasmModuleUrl: '../engine/pkg/skellift_webgpu.js',
+          poseModelUrl: poseUrl,
+          detectorModelUrl: detUrl || undefined,
+          lifter3dModelUrl: liftUrl || undefined,
+          filter: selFilter.value,
+          videoMode: wantMode,
+        });
+        pipe = created;
+        mModel.textContent = loadedModelName;
+        mVer.textContent = `v${pipe.modelVersion} (${pipe.inputWidth}x${pipe.inputHeight})`;
+        mMode.textContent = pipe.resolvedVideoMode;
+        log(`初期化完了: ${loadedModelName} / det=${pipe.hasDetector} / 3d=${pipe.hasLifter3D}`);
+        return pipe;
+      })();
+      try {
+        return await pipelinePromise;
+      } catch (err) {
+        pipelinePromise = null;
+        loadedMode = null;
+        throw err;
+      }
     }
 
     function drawOverlay(res) {
@@ -386,12 +396,19 @@
       btnCam.disabled = true;
       btnSyn.disabled = true;
       try {
-        await ensurePipeline();
-        if (myGen !== sessionGen) return;
-        pipe.reset();
-        const nextStream = kind === 'camera'
-          ? await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
-          : startSyntheticStream();
+        const pipePromise = ensurePipeline(selVideoMode.value);
+        pipePromise.catch(() => {});
+
+        let nextStream;
+        if (kind === 'camera') {
+          try {
+            nextStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+          } catch {
+            nextStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+          }
+        } else {
+          nextStream = startSyntheticStream();
+        }
         if (myGen !== sessionGen) {
           nextStream.getTracks().forEach((t) => t.stop());
           return;
@@ -400,6 +417,10 @@
         video.srcObject = stream;
         await video.play();
         if (myGen !== sessionGen) { stop(); return; }
+
+        await pipePromise;
+        if (myGen !== sessionGen) { stop(); return; }
+        pipe.reset();
         syncStageAspect();
         running = true;
         btnStop.disabled = false;
@@ -411,6 +432,8 @@
         stop();
       }
     }
+
+    ensurePipeline(selVideoMode.value).catch(() => {});
 
     btnCam.onclick = () => start('camera');
     btnSyn.onclick = () => start('synthetic');

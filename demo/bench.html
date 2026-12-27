@@ -539,11 +539,13 @@
         }
 
         const v2Row = rows.find((r) => r.label.includes('KFW2') && r.status === 'ok');
+        const v1Row = rows.find((r) => r.label.includes('KFW1') && r.status === 'ok');
+        const poseRow = v2Row || v1Row;
         const l3Row = rows.find((r) => r.label.includes('KineLift-3D') && r.status === 'ok');
         let combinedFps = null;
-        if (v2Row && l3Row) {
-          combinedFps = 1000 / (v2Row.avgMs + l3Row.avgMs);
-          summaryBanner.textContent = `推定 2D + 3D 合計（平均推論時間の合算）: ${combinedFps.toFixed(1)} FPS (${(v2Row.avgMs + l3Row.avgMs).toFixed(2)} ms / frame)`;
+        if (poseRow && l3Row) {
+          combinedFps = 1000 / (poseRow.avgMs + l3Row.avgMs);
+          summaryBanner.textContent = `推定 2D (${poseRow.label.includes('KFW2') ? 'v2' : 'v1'}) + 3D 合計（平均推論時間の合算）: ${combinedFps.toFixed(1)} FPS (${(poseRow.avgMs + l3Row.avgMs).toFixed(2)} ms / frame)`;
           summaryBanner.style.display = 'block';
         }
 

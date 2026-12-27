@@ -334,6 +334,60 @@ function buildSyntheticKeypoints(tSec) {
   return pts;
 }
 
+/**
+ * Generates smooth synthetic 3D keypoints (meters, origin near hip center)
+ * for camera-free 3D showcase preview mode.
+ */
+function buildSyntheticKeypoints3D(tSec) {
+  const sway = Math.sin(tSec * 1.1) * 0.05;
+  const bounce = Math.abs(Math.sin(tSec * 1.6)) * 0.04;
+  const torsoTwist = Math.sin(tSec * 1.3) * 0.14;
+  const cT = Math.cos(torsoTwist);
+  const sT = Math.sin(torsoTwist);
+
+  const rot = (x, y, z) => ({
+    x: x * cT + z * sT,
+    y,
+    z: -x * sT + z * cT,
+  });
+
+  const armLA = -0.25 + Math.sin(tSec * 2.1) * 0.95;
+  const armRA = Math.PI + 0.25 + Math.sin(tSec * 1.7 + 1.1) * 0.95;
+  const swingZL = Math.sin(tSec * 2.1 + 0.8) * 0.34;
+  const swingZR = Math.sin(tSec * 1.7 + 2.0) * 0.34;
+
+  const lSh = rot(-0.21, 0.50 + bounce, 0.0);
+  const rSh = rot(0.21, 0.50 + bounce, 0.0);
+  const lEl = rot(-0.26 + Math.cos(armLA) * 0.24, 0.48 + bounce + Math.sin(armLA) * 0.22, swingZL * 0.55);
+  const rEl = rot(0.26 + Math.cos(armRA) * 0.24, 0.48 + bounce + Math.sin(armRA) * 0.22, swingZR * 0.55);
+  const lWr = rot(lEl.x + Math.cos(armLA - 0.35) * 0.26, lEl.y + Math.sin(armLA - 0.35) * 0.24, swingZL + 0.14);
+  const rWr = rot(rEl.x + Math.cos(armRA + 0.35) * 0.26, rEl.y + Math.sin(armRA + 0.35) * 0.24, swingZR + 0.14);
+
+  const legSpread = 0.13 + Math.max(0, Math.sin(tSec * 1.6)) * 0.04;
+  const kneeFwd = Math.max(0, Math.sin(tSec * 1.6)) * 0.08;
+  const head = rot(sway * 0.4, 0.72 + bounce, 0.04);
+
+  return [
+    { x: head.x, y: head.y, z: head.z + 0.08 },             // 0 nose
+    { x: head.x - 0.03, y: head.y + 0.03, z: head.z + 0.06 }, // 1 l_eye
+    { x: head.x + 0.03, y: head.y + 0.03, z: head.z + 0.06 }, // 2 r_eye
+    { x: head.x - 0.08, y: head.y + 0.01, z: head.z },        // 3 l_ear
+    { x: head.x + 0.08, y: head.y + 0.01, z: head.z },        // 4 r_ear
+    lSh,                                                      // 5 l_shoulder
+    rSh,                                                      // 6 r_shoulder
+    lEl,                                                      // 7 l_elbow
+    rEl,                                                      // 8 r_elbow
+    lWr,                                                      // 9 l_wrist
+    rWr,                                                      // 10 r_wrist
+    { x: -0.11, y: bounce * 0.5, z: 0.0 },                    // 11 l_hip
+    { x: 0.11, y: bounce * 0.5, z: 0.0 },                     // 12 r_hip
+    { x: -legSpread, y: -0.42 + bounce * 0.3, z: kneeFwd },   // 13 l_knee
+    { x: legSpread, y: -0.42 + bounce * 0.3, z: kneeFwd },    // 14 r_knee
+    { x: -legSpread * 1.05, y: -0.84, z: -0.02 },             // 15 l_ankle
+    { x: legSpread * 1.05, y: -0.84, z: -0.02 },              // 16 r_ankle
+  ];
+}
+
 async function findFirstAvailable(urls) {
   for (const url of urls) {
     try {
@@ -357,6 +411,7 @@ export function createShowcaseController({
   filter = 'snappy',
 }) {
   let pipe = null;
+  let pipelinePromise = null;
   let stream = null;
   let running = false;
   let mode = 'idle'; // 'idle' | 'camera' | 'demo'
@@ -371,26 +426,39 @@ export function createShowcaseController({
 
   async function ensurePipeline() {
     if (pipe) return pipe;
-    setStatus('Loading WebGPU engine & models...');
-    const poseUrl = await findFirstAvailable([
-      './kineflow_v2_1_commercial.kfw',
-      './kineflow_v1_static.kfw',
-    ]);
-    if (!poseUrl) {
-      throw new Error('Public pose model (.kfw) not found. Try Demo Motion instead.');
+    if (pipelinePromise) return pipelinePromise;
+    pipelinePromise = (async () => {
+      setStatus('Loading WebGPU engine & models...');
+      const poseUrl = await findFirstAvailable([
+        './kineflow_v2_1_commercial.kfw',
+        './kineflow_v1_static.kfw',
+      ]);
+      if (!poseUrl) {
+        throw new Error('Public pose model (.kfw) not found. Try Demo Motion instead.');
+      }
+      const detUrl = await findFirstAvailable(['./kinedet_nano_v2_1.kdet', './kinedet_nano.kdet']);
+      const liftUrl = await findFirstAvailable(['./kinelift_3d.k3d']);
+      loadedModelName = poseUrl.replace('./', '');
+      pipe = await createSkelLift({
+        wasmModuleUrl,
+        poseModelUrl: poseUrl,
+        detectorModelUrl: detUrl || undefined,
+        lifter3dModelUrl: liftUrl || undefined,
+        filter,
+        videoMode: 'auto',
+      });
+      return pipe;
+    })();
+    try {
+      return await pipelinePromise;
+    } catch (err) {
+      pipelinePromise = null;
+      throw err;
     }
-    const detUrl = await findFirstAvailable(['./kinedet_nano_v2_1.kdet', './kinedet_nano.kdet']);
-    const liftUrl = await findFirstAvailable(['./kinelift_3d.k3d']);
-    loadedModelName = poseUrl.replace('./', '');
-    pipe = await createSkelLift({
-      wasmModuleUrl,
-      poseModelUrl: poseUrl,
-      detectorModelUrl: detUrl || undefined,
-      lifter3dModelUrl: liftUrl || undefined,
-      filter,
-      videoMode: 'auto',
-    });
-    return pipe;
+  }
+
+  function preload() {
+    return ensurePipeline().catch(() => null);
   }
 
   function recordFps() {
@@ -452,7 +520,7 @@ export function createShowcaseController({
     onFrame({
       keypoints: buildSyntheticKeypoints(tSec),
       rawKeypoints: null,
-      keypoints3d: null,
+      keypoints3d: buildSyntheticKeypoints3D(tSec),
       fps,
       e2eMs: 0,
       gpuMs: 0,
@@ -464,33 +532,77 @@ export function createShowcaseController({
     requestAnimationFrame(() => demoLoop(myGen));
   }
 
+  async function waitForVideoReady(el, timeoutMs = 3000) {
+    if (el.videoWidth > 0 && el.readyState >= 2) return;
+    await new Promise((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        el.removeEventListener('loadedmetadata', finish);
+        el.removeEventListener('playing', finish);
+        resolve();
+      };
+      const timer = setTimeout(finish, timeoutMs);
+      el.addEventListener('loadedmetadata', finish, { once: true });
+      el.addEventListener('playing', finish, { once: true });
+    });
+  }
+
   async function startCamera() {
     stop();
     const myGen = sessionGen;
     try {
-      await ensurePipeline();
-      if (myGen !== sessionGen) return;
-      pipe.reset();
-      const nextStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } },
-        audio: false,
-      });
+      // Kick off model/WASM loading concurrently WITHOUT awaiting before getUserMedia()
+      // so Safari/Chrome user-gesture activation never expires on the first click.
+      const pipePromise = ensurePipeline();
+      pipePromise.catch(() => {});
+
+      let nextStream;
+      try {
+        nextStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } },
+          audio: false,
+        });
+      } catch {
+        nextStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
       if (myGen !== sessionGen) {
         nextStream.getTracks().forEach((t) => t.stop());
-        return;
+        return false;
       }
       stream = nextStream;
       videoEl.srcObject = stream;
       await videoEl.play();
-      if (myGen !== sessionGen) { stop(); return; }
+      if (myGen !== sessionGen) {
+        stop();
+        return false;
+      }
+
+      setStatus('Camera active — finishing WebGPU engine warm-up...');
+      await pipePromise;
+      if (myGen !== sessionGen) {
+        stop();
+        return false;
+      }
+      await waitForVideoReady(videoEl, 3000);
+      if (myGen !== sessionGen) {
+        stop();
+        return false;
+      }
+
+      pipe.reset();
       mode = 'camera';
       running = true;
       setStatus(`Camera active — ${loadedModelName} (${pipe.resolvedVideoMode})`);
       requestAnimationFrame(() => cameraLoop(myGen));
+      return true;
     } catch (err) {
-      if (myGen !== sessionGen) return;
+      if (myGen !== sessionGen) return false;
       setStatus(`Startup error: ${err?.message || err}`);
       stop();
+      return false;
     }
   }
 
@@ -505,17 +617,20 @@ export function createShowcaseController({
   }
 
   return {
+    preload,
     startCamera,
     startDemo,
     stop,
     getMode: () => mode,
     isRunning: () => running,
+    hasLifter3D: () => Boolean(pipe?.hasLifter3D),
     dispose() {
       stop();
       if (pipe) {
         pipe.dispose();
         pipe = null;
       }
+      pipelinePromise = null;
     },
   };
 }

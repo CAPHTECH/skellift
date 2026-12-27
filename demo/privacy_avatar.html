@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PRIVACY AVATAR — SkelLift Zero-Video Hologram Showcase</title>
+  <title>PRIVACY AVATAR 3D — SkelLift Zero-Video WebGL2 Showcase</title>
   <style>
     :root { --bg: #040812; --surface: #0b1324; --border: rgba(56, 189, 248, 0.25); --accent: #38bdf8; --text: #f1f5f9; --muted: #94a3b8; }
     * { box-sizing: border-box; }
@@ -15,22 +15,34 @@
     nav a { color: #cbd5e1; text-decoration: none; }
     nav a:hover, nav a.active { color: var(--accent); }
     button.lang-btn { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: #0f172a; color: var(--accent); font-size: 11.5px; font-weight: 700; }
-    .stage-wrap { position: relative; width: 100%; max-width: 1280px; height: min(74vh, 720px); min-height: 400px; margin: 12px auto; border-radius: 16px; overflow: hidden; border: 1px solid var(--border); background: radial-gradient(circle at 50% 35%, #112244 0%, #050a18 65%, #02040a 100%); }
-    #avatarCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-    #video { position: absolute; right: 14px; bottom: 14px; width: 180px; border-radius: 10px; border: 1px solid var(--border); transform: scaleX(-1); opacity: 0; pointer-events: none; transition: opacity 0.2s; }
-    .payload-badge { position: absolute; top: 14px; left: 14px; background: rgba(4, 8, 18, 0.8); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; backdrop-filter: blur(8px); font-size: 12px; line-height: 1.5; }
-    .payload-badge strong { color: #2dd4bf; font-size: 14px; }
-    .perf-badge { position: absolute; top: 14px; right: 14px; background: rgba(4, 8, 18, 0.8); border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-variant-numeric: tabular-nums; }
+    .stage-wrap {
+      position: relative; width: 100%; max-width: 1280px; height: min(74vh, 720px); min-height: 420px;
+      margin: 12px auto; border-radius: 16px; overflow: hidden;
+      border: 1px solid var(--border); background: #02040a; touch-action: none;
+    }
+    #glCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+    #glCanvas:active { cursor: grabbing; }
+    #video {
+      position: absolute; left: 14px; bottom: 14px; width: 184px; height: auto;
+      border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.55);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      transform: scaleX(-1); opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 4;
+    }
+    .payload-badge { position: absolute; top: 14px; left: 14px; background: rgba(4, 8, 18, 0.78); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; backdrop-filter: blur(8px); font-size: 12px; line-height: 1.5; z-index: 4; pointer-events: none; }
+    .payload-badge strong { color: #2dd4bf; font-size: 13.5px; }
+    .perf-badge { position: absolute; top: 14px; right: 14px; background: rgba(4, 8, 18, 0.78); border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-variant-numeric: tabular-nums; z-index: 4; pointer-events: none; }
     .controls { max-width: 1280px; margin: 0 auto 8px; padding: 0 12px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
     button, select { background: #0f172a; color: var(--text); border: 1px solid #334155; border-radius: 10px; padding: 9px 14px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; }
     button.primary { background: linear-gradient(135deg, #0284c7, #0d9488); border-color: rgba(255,255,255,0.25); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
     #status { font-size: 12px; color: var(--muted); text-align: center; margin-bottom: 8px; padding: 0 12px; }
     footer { text-align: center; font-size: 11px; color: #64748b; padding: 4px 12px 18px; }
+    #recPreview { width: 100%; max-height: 280px; border-radius: 10px; background: #000; margin-bottom: 10px; display: block; }
   </style>
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">Skel<span>Lift</span> // PRIVACY AVATAR</div>
+    <div class="brand">Skel<span>Lift</span> // PRIVACY AVATAR 3D</div>
     <nav>
       <a href="./index.html" data-i18n="nav_overview">Overview</a>
       <a href="./neon_slash.html">NEON SLASH</a>
@@ -44,12 +56,12 @@
   </header>
 
   <div class="stage-wrap" id="stageWrap">
-    <canvas id="avatarCanvas"></canvas>
+    <canvas id="glCanvas"></canvas>
     <video id="video" autoplay playsinline muted></video>
     <div class="payload-badge">
-      <div><strong data-i18n="badge_title">ZERO VIDEO DISPLAY</strong></div>
+      <div><strong data-i18n="badge_title">ZERO VIDEO DISPLAY • 3D HDR BLOOM</strong></div>
       <div data-i18n="badge_payload">Payload estimate: 204 B / frame (17×3 Float32)</div>
-      <div style="color:#94a3b8;" data-i18n="badge_vs">vs raw video ~300 KB / frame (~1/1,500)</div>
+      <div style="color:#94a3b8;" data-i18n="badge_3d">3D Depth: KineLift-3D (drag 360° / scroll zoom)</div>
     </div>
     <div id="perf" class="perf-badge">FPS: -</div>
   </div>
@@ -59,139 +71,229 @@
     <button id="btnDemo" data-i18n="btn_demo">Play Demo Motion</button>
     <button id="btnStop" data-i18n="btn_stop">Stop</button>
     <select id="selStyle">
-      <option value="cyber" selected data-i18n="style_cyber">Style: Cyber Holo</option>
-      <option value="solar" data-i18n="style_solar">Style: Solar Mech</option>
-      <option value="constellation" data-i18n="style_constellation">Style: Neon Constellation</option>
+      <option value="cyber" selected data-i18n="style_cyber">Armor: Cyber Valkyrie</option>
+      <option value="solar" data-i18n="style_solar">Armor: Solar Mech</option>
+      <option value="astral" data-i18n="style_astral">Armor: Astral Prism</option>
     </select>
+    <button id="btnOrbit">Auto-Orbit: OFF</button>
     <button id="btnRec">● Record Clip</button>
     <button id="btnPip">Debug PiP: OFF</button>
   </div>
   <div id="recPanel" style="display:none;max-width:720px;margin:0 auto 10px;padding:12px 14px;background:rgba(11,19,36,0.94);border:1px solid rgba(56,189,248,0.4);border-radius:14px;text-align:center;">
-    <div style="font-size:12.5px;color:#38bdf8;font-weight:700;margin-bottom:8px;" data-i18n="rec_ready">Avatar clip ready — save &amp; attach to your X post!</div>
-    <video id="recPreview" controls playsinline loop muted style="position:static;right:auto;bottom:auto;transform:none;opacity:1;pointer-events:auto;width:100%;max-height:280px;border-radius:10px;background:#000;margin-bottom:10px;"></video>
+    <div style="font-size:12.5px;color:#38bdf8;font-weight:700;margin-bottom:8px;" data-i18n="rec_ready">3D avatar clip ready — save &amp; attach to your X post!</div>
+    <video id="recPreview" controls playsinline loop muted></video>
     <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
       <button id="btnSaveClip" class="primary" data-i18n="btn_save_clip">Save / Share Video</button>
       <button id="btnPostX" data-i18n="btn_post_x">Post to X</button>
       <button id="btnCloseRec" data-i18n="btn_close">Close</button>
     </div>
   </div>
-  <div id="status" data-i18n="status_idle">Idle — renders an articulated avatar purely from 17 keypoints without displaying camera video.</div>
-  <footer data-i18n="footer">Privacy-first avatar showcase for video calls, education, and web creators. No video is uploaded.</footer>
+  <div id="status" data-i18n="status_idle">Idle — drag to orbit 360° around your real-time armored 3D cyber-avatar. Zero video uploaded.</div>
+  <footer data-i18n="footer">Privacy-first WebGL2 3D avatar showcase powered by SkelLift WebGPU &amp; KineLift-3D. No video is uploaded.</footer>
 
   <script type="module">
     import { createShowcaseController, createCanvasRecorder, drawWatermark, openXIntent } from './showcase_common.js';
-    import { AVATAR_STYLES, drawHoloFloor, drawGlowAvatar } from './avatar_renderer.js';
+    import { createWebGL3DScene, poseTo3DSkeleton } from './webgl3d_scene.js';
     import { initShowcaseI18n } from './i18n.js';
 
     const I18N_DICT = {
       en: {
-        __title: 'PRIVACY AVATAR — SkelLift Zero-Video Hologram Showcase',
+        __title: 'PRIVACY AVATAR 3D — SkelLift Zero-Video WebGL2 Showcase',
         nav_overview: 'Overview',
         nav_studio: 'Studio',
         nav_bench: 'Bench',
-        badge_title: 'ZERO VIDEO DISPLAY',
+        badge_title: 'ZERO VIDEO DISPLAY • 3D HDR BLOOM',
         badge_payload: 'Payload estimate: 204 B / frame (17×3 Float32)',
-        badge_vs: 'vs raw video ~300 KB / frame (~1/1,500)',
+        badge_3d: '3D Depth: KineLift-3D (drag 360° / scroll zoom)',
         btn_cam: 'Start Camera (Video Hidden)',
+        btn_loading: 'Starting...',
         btn_demo: 'Play Demo Motion',
         btn_stop: 'Stop',
-        style_cyber: 'Style: Cyber Holo',
-        style_solar: 'Style: Solar Mech',
-        style_constellation: 'Style: Neon Constellation',
+        style_cyber: 'Armor: Cyber Valkyrie',
+        style_solar: 'Armor: Solar Mech',
+        style_astral: 'Armor: Astral Prism',
+        btn_orbit_on: 'Auto-Orbit: ON',
+        btn_orbit_off: 'Auto-Orbit: OFF',
         btn_rec: '● Record Clip',
         btn_rec_stop: '■ Stop Rec',
-        btn_pip_on: 'Debug PiP: ON',
+        btn_pip_on: 'Debug PiP: Corner',
         btn_pip_off: 'Debug PiP: OFF',
-        rec_ready: 'Avatar clip ready — save & attach to your X post!',
+        rec_ready: '3D avatar clip ready — save & attach to your X post!',
         btn_save_clip: 'Save / Share Video',
         btn_post_x: 'Post to X',
         btn_close: 'Close',
-        status_idle: 'Idle — renders an articulated avatar purely from 17 keypoints without displaying camera video.',
+        status_idle: 'Idle — drag to orbit 360° around your real-time armored 3D cyber-avatar. Zero video uploaded.',
         status_no_rec: 'MediaRecorder is not supported in this browser.',
-        footer: 'Privacy-first avatar showcase for video calls, education, and web creators. No video is uploaded.',
+        footer: 'Privacy-first WebGL2 3D avatar showcase powered by SkelLift WebGPU & KineLift-3D. No video is uploaded.',
       },
       ja: {
-        __title: 'PRIVACY AVATAR — SkelLift 映像非表示ホログラムアバター',
+        __title: 'PRIVACY AVATAR 3D — SkelLift 映像非表示 WebGL2 アバター',
         nav_overview: '概要',
         nav_studio: 'スタジオ',
         nav_bench: '計測',
-        badge_title: '映像非表示モード',
+        badge_title: '映像非表示モード • 3D HDR ブルーム',
         badge_payload: '推定転送量: 204 B / フレーム (17×3 Float32)',
-        badge_vs: '生映像 約300 KB / フレーム比（約 1/1,500）',
+        badge_3d: '3D 深度: KineLift-3D（ドラッグ 360° 回転 / ズーム）',
         btn_cam: 'カメラ開始（映像非表示）',
+        btn_loading: '起動中...',
         btn_demo: 'デモ動作を再生',
         btn_stop: '停止',
-        style_cyber: 'スタイル: Cyber Holo',
-        style_solar: 'スタイル: Solar Mech',
-        style_constellation: 'スタイル: Neon Constellation',
-        btn_rec: '● 録画する',
+        style_cyber: 'アーマー: Cyber Valkyrie',
+        style_solar: 'アーマー: Solar Mech',
+        style_astral: 'アーマー: Astral Prism',
+        btn_orbit_on: '自動回転: ON',
+        btn_orbit_off: '自動回転: OFF',
+        btn_rec: '● 3D 録画する',
         btn_rec_stop: '■ 録画停止',
-        btn_pip_on: '確認用 PiP: ON',
+        btn_pip_on: '確認用 PiP: 左下表示',
         btn_pip_off: '確認用 PiP: OFF',
-        rec_ready: 'アバタークリップの録画完了 — 保存して X 投稿に添付してください！',
+        rec_ready: '3D アバタークリップ録画完了 — 保存して X 投稿に添付してください！',
         btn_save_clip: '動画を保存 / 共有',
         btn_post_x: 'X に投稿',
         btn_close: '閉じる',
-        status_idle: '待機中 — カメラ映像を表示せず、17 個の骨格座標だけでアバターを描画します。',
+        status_idle: '待機中 — ドラッグで 3D サイバーアバターの周囲を 360° 回転できます（映像送信ゼロ）。',
         status_no_rec: 'このブラウザは MediaRecorder 録画に対応していません。',
-        footer: '通話・教育・配信向けのプライバシー重視アバターショーケースです。映像は送信されません。',
+        footer: 'SkelLift WebGPU & KineLift-3D を用いたプライバシー重視 3D アバターショーケースです。映像は送信されません。',
       },
     };
 
     const video = document.getElementById('video');
-    const canvas = document.getElementById('avatarCanvas');
-    const ctx = canvas.getContext('2d');
+    const glCanvas = document.getElementById('glCanvas');
     const stageWrap = document.getElementById('stageWrap');
     const perfEl = document.getElementById('perf');
     const statusEl = document.getElementById('status');
+    const btnCam = document.getElementById('btnCam');
     const selStyle = document.getElementById('selStyle');
+    const btnOrbit = document.getElementById('btnOrbit');
     const btnPip = document.getElementById('btnPip');
     const btnRec = document.getElementById('btnRec');
     const recPanel = document.getElementById('recPanel');
     const recPreview = document.getElementById('recPreview');
 
-    const recorder = createCanvasRecorder({ canvasEl: canvas, fps: 30 });
+    let scene3d = null;
+    try {
+      scene3d = createWebGL3DScene(glCanvas);
+    } catch (err) {
+      statusEl.textContent = `WebGL2 error: ${err?.message || err}`;
+    }
+
+    const recCanvas = document.createElement('canvas');
+    recCanvas.width = 1280;
+    recCanvas.height = 720;
+    const recCtx = recCanvas.getContext('2d');
+    const recorder = createCanvasRecorder({ canvasEl: recCanvas, fps: 30 });
+
     let lastClip = null;
     let lastFps = 0;
-    let styleKey = 'cyber';
+    let themeKey = 'cyber';
     let showPip = false;
-    let lastKpts = null;
+    let autoOrbit = false;
+    let activeTracking = false;
+    let hasKineLift3d = false;
+    let skel3d = null;
+
+    const orbit = { yaw: 0.42, pitch: 0.16, zoom: 0.94 };
+    let drag = null;
+    glCanvas.addEventListener('pointerdown', (ev) => {
+      drag = { x: ev.clientX, y: ev.clientY, yaw: orbit.yaw, pitch: orbit.pitch };
+      glCanvas.setPointerCapture(ev.pointerId);
+    });
+    glCanvas.addEventListener('pointermove', (ev) => {
+      if (!drag) return;
+      orbit.yaw = drag.yaw - (ev.clientX - drag.x) * 0.01;
+      orbit.pitch = Math.max(-0.2, Math.min(0.95, drag.pitch + (ev.clientY - drag.y) * 0.007));
+    });
+    glCanvas.addEventListener('pointerup', () => { drag = null; });
+    glCanvas.addEventListener('pointercancel', () => { drag = null; });
+    glCanvas.addEventListener('dblclick', () => { orbit.yaw = 0.42; orbit.pitch = 0.16; orbit.zoom = 0.94; });
+    glCanvas.addEventListener('wheel', (ev) => {
+      ev.preventDefault();
+      orbit.zoom = Math.max(0.55, Math.min(1.9, orbit.zoom * (ev.deltaY > 0 ? 1.06 : 0.94)));
+    }, { passive: false });
+
     let i18n = null;
-    const syncDynamicButtons = () => {
-      if (!i18n) return;
-      btnRec.textContent = recorder.isRecording() ? i18n.t('btn_rec_stop') : i18n.t('btn_rec');
-      btnPip.textContent = showPip ? i18n.t('btn_pip_on') : i18n.t('btn_pip_off');
+    const syncDynamicButtons = (tFn = i18n?.t) => {
+      if (!tFn) return;
+      btnRec.textContent = recorder.isRecording() ? tFn('btn_rec_stop') : tFn('btn_rec');
+      btnPip.textContent = showPip ? tFn('btn_pip_on') : tFn('btn_pip_off');
+      btnOrbit.textContent = autoOrbit ? tFn('btn_orbit_on') : tFn('btn_orbit_off');
     };
     i18n = initShowcaseI18n(I18N_DICT, {
       toggleBtnEl: document.getElementById('btnLang'),
-      onLangChange: () => syncDynamicButtons(),
+      onLangChange: (_lang, tFn) => syncDynamicButtons(tFn),
     });
 
     function resize() {
       const rect = stageWrap.getBoundingClientRect();
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      canvas.width = Math.max(320, Math.floor(rect.width * dpr));
-      canvas.height = Math.max(240, Math.floor(rect.height * dpr));
+      if (scene3d) scene3d.resize(Math.max(320, Math.floor(rect.width * dpr)), Math.max(240, Math.floor(rect.height * dpr)));
     }
     window.addEventListener('resize', resize);
     resize();
 
+    function buildIdleHeroSkeleton(tSec) {
+      const b = Math.sin(tSec * 2.0) * 0.03;
+      const sway = Math.sin(tSec * 1.1) * 0.04;
+      const wL = Math.sin(tSec * 1.6) * 0.07;
+      const wR = Math.cos(tSec * 1.4) * 0.07;
+      return [
+        { x: sway * 0.5, y: 1.72 + b, z: 0.06, score: 1 },
+        { x: sway * 0.5 - 0.04, y: 1.75 + b, z: 0.08, score: 1 },
+        { x: sway * 0.5 + 0.04, y: 1.75 + b, z: 0.08, score: 1 },
+        { x: sway * 0.5 - 0.10, y: 1.72 + b, z: 0.0, score: 1 },
+        { x: sway * 0.5 + 0.10, y: 1.72 + b, z: 0.0, score: 1 },
+        { x: -0.24, y: 1.44 + b, z: 0.0, score: 1 },
+        { x: 0.24, y: 1.44 + b, z: 0.0, score: 1 },
+        { x: -0.44, y: 1.24 + b, z: 0.08, score: 1 },
+        { x: 0.44, y: 1.24 + b, z: 0.08, score: 1 },
+        { x: -0.56, y: 1.08 + wL, z: 0.26, score: 1 },
+        { x: 0.56, y: 1.08 + wR, z: 0.26, score: 1 },
+        { x: -0.14, y: 0.96 + b * 0.4, z: 0.0, score: 1 },
+        { x: 0.14, y: 0.96 + b * 0.4, z: 0.0, score: 1 },
+        { x: -0.18, y: 0.52, z: 0.03, score: 1 },
+        { x: 0.18, y: 0.52, z: 0.03, score: 1 },
+        { x: -0.20, y: 0.06, z: 0.0, score: 1 },
+        { x: 0.20, y: 0.06, z: 0.0, score: 1 },
+      ];
+    }
+
     function render(now) {
-      const w = canvas.width, h = canvas.height;
-      const t = now * 0.001;
-      const st = AVATAR_STYLES[styleKey] || AVATAR_STYLES.cyber;
-      const bg = ctx.createRadialGradient(w * 0.5, h * 0.35, 10, w * 0.5, h * 0.5, Math.max(w, h) * 0.75);
-      bg.addColorStop(0, '#112244');
-      bg.addColorStop(0.65, '#050a18');
-      bg.addColorStop(1, '#02040a');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, w, h);
-      drawHoloFloor(ctx, w, h, st.grid, t);
-      if (lastKpts) {
-        drawGlowAvatar(ctx, lastKpts, w, h, styleKey, t, { alpha: 0.22, reflect: true });
-        drawGlowAvatar(ctx, lastKpts, w, h, styleKey, t, { alpha: 1.0, reflect: false });
+      const tSec = now * 0.001;
+      const curSk = activeTracking && skel3d ? skel3d : buildIdleHeroSkeleton(tSec);
+      if (scene3d) {
+        scene3d.render({
+          timeSec: tSec,
+          theme: themeKey,
+          skeleton: curSk,
+          showSabers: false,
+          cameraPreset: autoOrbit ? 'orbit' : 'front',
+          orbitYaw: orbit.yaw,
+          orbitPitch: orbit.pitch,
+          orbitZoom: orbit.zoom,
+          cameraDist: 4.35,
+          scrollSpeed: 0.65,
+        });
       }
-      drawWatermark(ctx, w, h, recorder.isRecording() ? 'REC' : '204 B/frame');
+
+      if (recorder.isRecording() && recCtx) {
+        const rw = recCanvas.width, rh = recCanvas.height;
+        recCtx.clearRect(0, 0, rw, rh);
+        recCtx.drawImage(glCanvas, 0, 0, rw, rh);
+        if (showPip && video.readyState >= 2 && video.videoWidth > 0) {
+          const pw = Math.round(rw * 0.19);
+          const ph = Math.round((video.videoHeight / video.videoWidth) * pw);
+          const px = 22, py = rh - ph - 22;
+          recCtx.save();
+          recCtx.translate(px + pw, py);
+          recCtx.scale(-1, 1);
+          recCtx.drawImage(video, 0, 0, pw, ph);
+          recCtx.restore();
+          recCtx.strokeStyle = '#38bdf8';
+          recCtx.lineWidth = 3;
+          recCtx.strokeRect(px, py, pw, ph);
+        }
+        drawWatermark(recCtx, rw, rh, hasKineLift3d ? 'REC • 204 B/f • KineLift-3D' : 'REC • 204 B/f');
+      }
       requestAnimationFrame(render);
     }
 
@@ -211,20 +313,42 @@
       videoEl: video,
       filter: 'balanced',
       onFrame(f) {
-        lastKpts = f.keypoints;
+        activeTracking = true;
+        hasKineLift3d = Boolean(f.keypoints3d);
+        skel3d = poseTo3DSkeleton(f.keypoints, f.keypoints3d, skel3d);
         lastFps = f.fps;
         perfEl.textContent = f.gpuMs > 0 ? `${f.fps} FPS | ${f.gpuMs.toFixed(1)} ms GPU` : `${f.fps} FPS`;
       },
       onStatus(msg) { statusEl.textContent = msg; },
     });
 
-    document.getElementById('btnCam').onclick = () => ctrl.startCamera();
+    ctrl.preload();
+
+    btnCam.onclick = async () => {
+      btnCam.disabled = true;
+      btnCam.textContent = i18n.t('btn_loading');
+      try {
+        await ctrl.startCamera();
+      } finally {
+        btnCam.disabled = false;
+        btnCam.textContent = i18n.t('btn_cam');
+      }
+    };
     document.getElementById('btnDemo').onclick = () => ctrl.startDemo();
-    document.getElementById('btnStop').onclick = () => { if (recorder.isRecording()) finishRec(); ctrl.stop(); lastKpts = null; };
-    selStyle.onchange = () => { styleKey = selStyle.value; };
+    document.getElementById('btnStop').onclick = () => {
+      if (recorder.isRecording()) finishRec();
+      ctrl.stop();
+      activeTracking = false;
+      skel3d = null;
+    };
+    selStyle.onchange = () => { themeKey = selStyle.value; };
+    btnOrbit.onclick = () => {
+      autoOrbit = !autoOrbit;
+      btnOrbit.textContent = autoOrbit ? i18n.t('btn_orbit_on') : i18n.t('btn_orbit_off');
+    };
     btnPip.onclick = () => {
       showPip = !showPip;
-      video.style.opacity = showPip ? '0.85' : '0';
+      video.style.opacity = showPip ? '0.92' : '0';
       btnPip.textContent = showPip ? i18n.t('btn_pip_on') : i18n.t('btn_pip_off');
     };
     btnRec.onclick = async () => {
@@ -244,14 +368,14 @@
     };
     document.getElementById('btnSaveClip').onclick = async () => {
       const text = i18n.getLang() === 'ja'
-        ? '映像非表示・204 B/frame の骨格座標だけで動くホログラムアバターを WebGPU で実行！ #SkelLift #WebGPU'
-        : 'Zero-video hologram avatar driven purely by 204 B/frame keypoints in WebGPU! #SkelLift #WebGPU';
-      await recorder.saveOrShare(lastClip, 'skellift_privacy_avatar', text);
+        ? '映像非表示・204 B/frame の骨格座標だけで動く WebGL2 3D サイバーアバターをブラウザで実行！ #SkelLift #WebGPU'
+        : 'Zero-video armored 3D cyber-avatar driven purely by 204 B/frame keypoints in WebGPU + WebGL2! #SkelLift #WebGPU';
+      await recorder.saveOrShare(lastClip, 'skellift_privacy_avatar_3d', text);
     };
     document.getElementById('btnPostX').onclick = () => {
       const text = i18n.getLang() === 'ja'
-        ? `生映像の代わりに 204 B/frame の骨格座標だけで動くホログラムアバター（${lastFps} FPS、ローカル WebGPU）！`
-        : `Zero-video hologram avatar running locally in the browser at ${lastFps} FPS — 204 B/frame keypoints instead of raw video!`;
+        ? `生映像の代わりに 204 B/frame の骨格座標だけで動く WebGL2 3D アバター（KineLift-3D、${lastFps} FPS）！`
+        : `Zero-video WebGL2 3D armored avatar running locally at ${lastFps} FPS — 204 B/frame keypoints instead of raw video!`;
       openXIntent({
         text,
         url: 'https://caphtech.github.io/skellift/demo/privacy_avatar.html',
