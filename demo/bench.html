@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SkelLift Cross-Device WebGPU Benchmark</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #263244;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #2dd4bf;
+      --good: #3fb950;
+      --warn: #d29922;
+      --bad: #f85149;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      max-width: 960px;
+      margin-inline: auto;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 20px; }
+    .nav { display: flex; gap: 12px; font-size: 13px; }
+    a { color: #38bdf8; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    button {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    button.primary { background: #0f766e; border-color: var(--accent); color: #f0fdfa; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .card h2 { margin: 0 0 10px; font-size: 14px; color: #cbd5e1; }
+    .warn-box {
+      display: none;
+      background: rgba(248, 81, 73, 0.12);
+      border: 1px solid var(--bad);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .env-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 8px;
+      font-size: 12.5px;
+    }
+    .env-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .env-lbl { color: var(--muted); font-size: 11px; margin-bottom: 2px; }
+    .env-val { font-weight: 600; word-break: break-word; }
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 10px 8px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th { color: var(--muted); font-size: 11.5px; }
+    td.num { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .status-ok { color: var(--good); font-weight: 700; }
+    .status-skip { color: var(--warn); }
+    .status-err { color: var(--bad); font-weight: 700; }
+    #summaryBanner {
+      display: none;
+      margin-top: 10px;
+      padding: 12px 14px;
+      background: rgba(45, 212, 191, 0.10);
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    #progress { font-size: 13px; color: var(--accent); margin-bottom: 10px; min-height: 18px; }
+    pre {
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      overflow-x: auto;
+      font-size: 12px;
+      color: #cbd5e1;
+      margin: 0;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>SkelLift Cross-Device Benchmark</h1>
+    <nav class="nav">
+      <a href="./index.html">製品ページ</a>
+      <a href="./studio.html">SkelLift Studio</a>
+      <a href="./sdk_demo.html">SDK Demo</a>
+</nav>
+  </header>
+
+  <div id="gpuWarn" class="warn-box">
+    <strong>このブラウザでは WebGPU が利用できません。</strong><br />
+    ・iPhone / iPad: iOS/iPadOS 26 以降の Safari（または WebGPU フラグ有効化）をご確認ください。<br />
+    ・Windows / Mac: 最新版 Chrome / Edge を HTTPS または localhost で開いてください。<br />
+    ※なお、<code>KineLift-3D</code>（純 WASM CPU 推論）は WebGPU なしでも計測可能です。
+  </div>
+
+  <div class="actions">
+    <button id="btnRun" class="primary">全モデル自動ベンチマーク開始 (約5秒)</button>
+    <button id="btnSoak">60秒 安定性・熱ダレ計測 (Safari P1)</button>
+    <button id="btnSoakStop" disabled>中断</button>
+    <button id="btnCopy" disabled>結果を Markdown コピー</button>
+  </div>
+  <div id="progress">待機中 — カメラ不要で全モデルの速度を実測できます。</div>
+
+  <section class="card">
+    <h2>端末 / WebGPU 環境</h2>
+    <div id="envGrid" class="env-grid"></div>
+  </section>
+
+  <section class="card">
+    <h2>ベンチマーク結果</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>モデル</th>
+            <th>ファイル</th>
+            <th>Avg E2E</th>
+            <th>p95 E2E</th>
+            <th>Avg GPU</th>
+            <th>FPS</th>
+            <th>備考</th>
+          </tr>
+        </thead>
+        <tbody id="resBody">
+          <tr><td colspan="7" style="color:var(--muted);">「全モデル自動ベンチマーク開始」を押してください。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div id="summaryBanner"></div>
+  </section>
+
+  <section id="soakCard" class="card" style="display:none;">
+    <h2>60秒 安定性・熱ダレ計測（10秒ウィンドウ別）</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>区間</th>
+            <th>Frames</th>
+            <th>Avg FPS</th>
+            <th>Avg E2E</th>
+            <th>p95 E2E</th>
+            <th>Avg GPU</th>
+            <th>JS Heap</th>
+          </tr>
+        </thead>
+        <tbody id="soakBody"></tbody>
+      </table>
+    </div>
+    <div id="soakSummary" style="margin-top:10px;font-size:13.5px;font-weight:700;color:var(--accent);"></div>
+  </section>
+
+  <section class="card">
+    <h2>Markdown レポート</h2>
+    <pre id="mdOut">（計測後に自動生成されます）</pre>
+  </section>
+
+  <script type="module">
+    import init, { PoseGpuEngine, PersonDetectorEngine, PoseLifter3dEngine } from '../engine/pkg/skellift_webgpu.js';
+
+    const btnRun = document.getElementById('btnRun');
+    const btnSoak = document.getElementById('btnSoak');
+    const btnSoakStop = document.getElementById('btnSoakStop');
+    const btnCopy = document.getElementById('btnCopy');
+    const soakCard = document.getElementById('soakCard');
+    const soakBody = document.getElementById('soakBody');
+    const soakSummary = document.getElementById('soakSummary');
+    const progressEl = document.getElementById('progress');
+    const envGrid = document.getElementById('envGrid');
+    const resBody = document.getElementById('resBody');
+    const summaryBanner = document.getElementById('summaryBanner');
+    const mdOut = document.getElementById('mdOut');
+    const gpuWarn = document.getElementById('gpuWarn');
+
+    let wasmReady = false;
+    let lastReport = null;
+    let soakAbort = false;
+    let envInfo = {};
+
+    async function ensureWasm() {
+      if (!wasmReady) {
+        await init();
+        wasmReady = true;
+      }
+    }
+
+    async function probeEnv() {
+      const hasGpu = typeof navigator !== 'undefined' && 'gpu' in navigator;
+      let adapterName = 'N/A';
+      let vendor = '-';
+      let arch = '-';
+      let hasF16 = false;
+      let hasTs = false;
+      let ok = false;
+
+      if (hasGpu) {
+        try {
+          const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+          if (adapter) {
+            ok = true;
+            hasF16 = adapter.features.has('shader-f16');
+            hasTs = adapter.features.has('timestamp-query');
+            const info = adapter.info || (adapter.requestAdapterInfo ? await adapter.requestAdapterInfo() : null);
+            if (info) {
+              vendor = info.vendor || '-';
+              arch = info.architecture || '-';
+              adapterName = info.description || info.device || `${vendor} ${arch}`.trim() || 'WebGPU Adapter';
+            } else {
+              adapterName = 'WebGPU Adapter';
+            }
+          }
+        } catch (e) {
+          adapterName = `Error: ${e?.message || e}`;
+        }
+      }
+
+      if (!ok) {
+        gpuWarn.style.display = 'block';
+      }
+
+      envInfo = {
+        webgpu: ok,
+        adapterName,
+        vendor,
+        arch,
+        hasF16,
+        hasTs,
+        cores: navigator.hardwareConcurrency || '-',
+        viewport: `${window.innerWidth}x${window.innerHeight} @${window.devicePixelRatio || 1}x`,
+        isolated: Boolean(window.crossOriginIsolated),
+        ua: navigator.userAgent,
+      };
+
+      const items = [
+        ['WebGPU', ok ? '対応 (OK)' : '非対応 / 未有効'],
+        ['GPU アダプタ', adapterName],
+        ['Vendor / Arch', `${vendor} / ${arch}`],
+        ['shader-f16', hasF16 ? 'Enabled' : 'Disabled'],
+        ['timestamp-query', hasTs ? 'Enabled' : 'Disabled'],
+        ['CPU Cores', String(envInfo.cores)],
+        ['Viewport / DPR', envInfo.viewport],
+        ['COOP/COEP', envInfo.isolated ? 'crossOriginIsolated' : 'standard'],
+      ];
+      envGrid.replaceChildren();
+      for (const [k, v] of items) {
+        const card = document.createElement('div');
+        card.className = 'env-item';
+        const lbl = document.createElement('div');
+        lbl.className = 'env-lbl';
+        lbl.textContent = k;
+        const val = document.createElement('div');
+        val.className = 'env-val';
+        val.textContent = String(v);
+        card.append(lbl, val);
+        envGrid.appendChild(card);
+      }
+    }
+
+    async function fetchFirst(candidates) {
+      for (const name of candidates) {
+        try {
+          const r = await fetch(`./${name}`);
+          if (r.ok) {
+            return { name, bytes: new Uint8Array(await r.arrayBuffer()) };
+          }
+        } catch {
+          // continue
+        }
+      }
+      return null;
+    }
+
+    function stats(arr) {
+      const sorted = [...arr].sort((a, b) => a - b);
+      const avg = sorted.reduce((a, b) => a + b, 0) / Math.max(1, sorted.length);
+      const p95 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] ?? avg;
+      return { avg, p95, fps: avg > 0 ? 1000 / avg : 0 };
+    }
+
+    function renderRows(rows) {
+      resBody.replaceChildren();
+      for (const r of rows) {
+        const tr = document.createElement('tr');
+        const tdLabel = document.createElement('td');
+        const strong = document.createElement('strong');
+        strong.textContent = r.label;
+        tdLabel.appendChild(strong);
+        const tdFile = document.createElement('td');
+        tdFile.textContent = r.file || '-';
+        const tdAvg = document.createElement('td');
+        tdAvg.className = 'num';
+        tdAvg.textContent = r.avgMs != null ? `${r.avgMs.toFixed(2)} ms` : '-';
+        const tdP95 = document.createElement('td');
+        tdP95.className = 'num';
+        tdP95.textContent = r.p95Ms != null ? `${r.p95Ms.toFixed(2)} ms` : '-';
+        const tdGpu = document.createElement('td');
+        tdGpu.className = 'num';
+        tdGpu.textContent = r.gpuMs != null ? `${r.gpuMs.toFixed(2)} ms` : '-';
+        const tdFps = document.createElement('td');
+        tdFps.className = r.status === 'ok' ? 'num status-ok' : 'num';
+        tdFps.textContent = r.fps != null ? r.fps.toFixed(1) : '-';
+        const tdNote = document.createElement('td');
+        if (r.status === 'skip') tdNote.className = 'status-skip';
+        else if (r.status === 'err') tdNote.className = 'status-err';
+        tdNote.textContent = r.note || '';
+        tr.append(tdLabel, tdFile, tdAvg, tdP95, tdGpu, tdFps, tdNote);
+        resBody.appendChild(tr);
+      }
+    }
+
+    function buildMarkdown(rows, combinedFps) {
+      const lines = [
+        '### SkelLift Device Benchmark (Synthetic Tensor Inference)',
+        `- **GPU**: ${envInfo.adapterName} (${envInfo.vendor} / ${envInfo.arch})`,
+        `- **WebGPU Features**: shader-f16=${envInfo.hasF16}, timestamp-query=${envInfo.hasTs}`,
+        `- **Device**: cores=${envInfo.cores}, viewport=${envInfo.viewport}`,
+        `- **UserAgent**: \`${envInfo.ua}\``,
+        '',
+        '| Model | File | Avg Infer | p95 Infer | Avg GPU | FPS (1000/avg) | Note |',
+        '| :--- | :--- | ---: | ---: | ---: | ---: | :--- |',
+      ];
+      for (const r of rows) {
+        lines.push(
+          `| ${r.label} | ${r.file || '-'} | ${r.avgMs != null ? `${r.avgMs.toFixed(2)} ms` : '-'} | ${r.p95Ms != null ? `${r.p95Ms.toFixed(2)} ms` : '-'} | ${r.gpuMs != null ? `${r.gpuMs.toFixed(2)} ms` : '-'} | ${r.fps != null ? r.fps.toFixed(1) : '-'} | ${r.note || ''} |`
+        );
+      }
+      if (combinedFps != null) {
+        lines.push('');
+        lines.push(`**Estimated Combined 2D + 3D Throughput (sum of avg inference times)**: **${combinedFps.toFixed(1)} FPS**`);
+      }
+      return lines.join('\n');
+    }
+
+    async function benchPose(label, candidates, warmup = 10, iters = 40) {
+      progressEl.textContent = `${label} を読み込み中...`;
+      const hit = await fetchFirst(candidates);
+      if (!hit) return { label, file: '-', status: 'skip', note: 'ファイルなし' };
+      if (!envInfo.webgpu) return { label, file: hit.name, status: 'skip', note: 'WebGPU 非対応' };
+
+      const engine = await PoseGpuEngine.create(hit.bytes);
+      try {
+        const isStatic = hit.name.toLowerCase().includes('static');
+        engine.set_temporal_enabled(!isStatic);
+        const iw = engine.input_width();
+        const ih = engine.input_height();
+        const input = new Float32Array(3 * iw * ih);
+        for (let i = 0; i < input.length; i++) input[i] = ((i * 37) % 100) / 100 - 0.5;
+
+        progressEl.textContent = `${label} (${hit.name}) ウォームアップ & 計測中...`;
+        for (let i = 0; i < warmup; i++) await engine.infer_tensor(input, i === 0);
+        const e2e = [];
+        const gpu = [];
+        const hasTs = engine.has_timestamp_query();
+        for (let i = 0; i < iters; i++) {
+          const t0 = performance.now();
+          await engine.infer_tensor(input, false);
+          e2e.push(performance.now() - t0);
+          if (hasTs) {
+            const g = engine.last_gpu_ms();
+            if (g > 0 && g < 1000) gpu.push(g);
+          }
+        }
+        const s = stats(e2e);
+        const avgGpu = gpu.length ? gpu.reduce((a, b) => a + b, 0) / gpu.length : null;
+        return {
+          label,
+          file: hit.name,
+          avgMs: s.avg,
+          p95Ms: s.p95,
+          gpuMs: avgGpu,
+          fps: s.fps,
+          status: 'ok',
+          note: `v${engine.model_version()} ${iw}x${ih} f16=${engine.has_shader_f16() ? 'on' : 'off'} temporal=${isStatic ? 'off' : 'on'}`,
+        };
+      } finally {
+        if (typeof engine.free === 'function') engine.free();
+      }
+    }
+
+    async function benchDetector(warmup = 10, iters = 40) {
+      const label = 'KineDet-nano (KDT1)';
+      progressEl.textContent = `${label} を読み込み中...`;
+      const hit = await fetchFirst(['kinedet_nano_v2_1.kdet', 'kinedet_nano.kdet']);
+      if (!hit) return { label, file: '-', status: 'skip', note: 'ファイルなし' };
+      if (!envInfo.webgpu) return { label, file: hit.name, status: 'skip', note: 'WebGPU 非対応' };
+
+      const det = await PersonDetectorEngine.create(hit.bytes);
+      try {
+        const input = new Float32Array(3 * 256 * 320);
+        for (let i = 0; i < input.length; i++) input[i] = ((i * 29) % 100) / 100 - 0.5;
+
+        progressEl.textContent = `${label} (${hit.name}) ウォームアップ & 計測中...`;
+        for (let i = 0; i < warmup; i++) await det.detect_tensor(input);
+        const e2e = [];
+        const gpu = [];
+        const hasTs = det.has_timestamp_query();
+        for (let i = 0; i < iters; i++) {
+          const t0 = performance.now();
+          await det.detect_tensor(input);
+          e2e.push(performance.now() - t0);
+          if (hasTs) {
+            const g = det.last_gpu_ms();
+            if (g > 0 && g < 1000) gpu.push(g);
+          }
+        }
+        const s = stats(e2e);
+        const avgGpu = gpu.length ? gpu.reduce((a, b) => a + b, 0) / gpu.length : null;
+        return {
+          label,
+          file: hit.name,
+          avgMs: s.avg,
+          p95Ms: s.p95,
+          gpuMs: avgGpu,
+          fps: s.fps,
+          status: 'ok',
+          note: `320x256 f16=${det.has_shader_f16() ? 'on' : 'off'}`,
+        };
+      } finally {
+        if (typeof det.free === 'function') det.free();
+      }
+    }
+
+    async function benchLifter3d(warmup = 30, iters = 200) {
+      const label = 'KineLift-3D (K3D1)';
+      progressEl.textContent = `${label} を読み込み中...`;
+      const hit = await fetchFirst(['kinelift_3d.k3d']);
+      if (!hit) return { label, file: '-', status: 'skip', note: 'ファイルなし' };
+
+      const lifter = PoseLifter3dEngine.create(hit.bytes);
+      try {
+        const kpts = new Float32Array(51);
+        kpts[5 * 3] = 0.56; kpts[5 * 3 + 1] = 0.30; kpts[5 * 3 + 2] = 0.95;
+        kpts[6 * 3] = 0.44; kpts[6 * 3 + 1] = 0.30; kpts[6 * 3 + 2] = 0.95;
+        kpts[11 * 3] = 0.54; kpts[11 * 3 + 1] = 0.65; kpts[11 * 3 + 2] = 0.90;
+        kpts[12 * 3] = 0.46; kpts[12 * 3 + 1] = 0.65; kpts[12 * 3 + 2] = 0.90;
+
+        for (let i = 0; i < warmup; i++) lifter.lift_2d_raw(kpts, 1280, 720);
+        const e2e = [];
+        for (let i = 0; i < iters; i++) {
+          const t0 = performance.now();
+          lifter.lift_2d_raw(kpts, 1280, 720);
+          e2e.push(performance.now() - t0);
+        }
+        const s = stats(e2e);
+        return {
+          label,
+          file: hit.name,
+          avgMs: s.avg,
+          p95Ms: s.p95,
+          gpuMs: null,
+          fps: s.fps,
+          status: 'ok',
+          note: `WASM CPU (${lifter.num_tensors()}t)`,
+        };
+      } finally {
+        if (typeof lifter.free === 'function') lifter.free();
+      }
+    }
+
+    async function runAll() {
+      btnRun.disabled = true;
+      btnSoak.disabled = true;
+      btnCopy.disabled = true;
+      summaryBanner.style.display = 'none';
+      const rows = [];
+      try {
+        await probeEnv();
+        await ensureWasm();
+
+        const specs = [
+          () => benchPose('Pose v2 / v2.1 (KFW2)', ['kineflow_v2_1_commercial.kfw', 'kineflow_v2_1_static.kfw']),
+          () => benchPose('Pose v1 (KFW1)', ['kineflow_v1.kfw', 'kineflow_v1_static.kfw']),
+          () => benchDetector(),
+          () => benchLifter3d(),
+        ];
+        for (const fn of specs) {
+          try {
+            rows.push(await fn());
+          } catch (e) {
+            rows.push({ label: 'Benchmark Error', file: '-', status: 'err', note: String(e?.message || e) });
+          }
+          renderRows(rows);
+        }
+
+        const v2Row = rows.find((r) => r.label.includes('KFW2') && r.status === 'ok');
+        const l3Row = rows.find((r) => r.label.includes('KineLift-3D') && r.status === 'ok');
+        let combinedFps = null;
+        if (v2Row && l3Row) {
+          combinedFps = 1000 / (v2Row.avgMs + l3Row.avgMs);
+          summaryBanner.textContent = `推定 2D + 3D 合計（平均推論時間の合算）: ${combinedFps.toFixed(1)} FPS (${(v2Row.avgMs + l3Row.avgMs).toFixed(2)} ms / frame)`;
+          summaryBanner.style.display = 'block';
+        }
+
+        const md = buildMarkdown(rows, combinedFps);
+        mdOut.textContent = md;
+        lastReport = { env: envInfo, rows, combinedFps, markdown: md };
+        btnCopy.disabled = false;
+        progressEl.textContent = '計測完了！';
+        return lastReport;
+      } finally {
+        btnRun.disabled = false;
+        btnSoak.disabled = false;
+      }
+    }
+
+    async function runSoak(durationMs = 60000) {
+      btnRun.disabled = true;
+      btnSoak.disabled = true;
+      btnSoakStop.disabled = false;
+      btnCopy.disabled = true;
+      soakAbort = false;
+      soakCard.style.display = 'block';
+      soakBody.innerHTML = '';
+      soakSummary.textContent = '';
+
+      try {
+        await probeEnv();
+        await ensureWasm();
+        if (!envInfo.webgpu) throw new Error('WebGPU が利用できないため 60秒ソークテストを実行できません。');
+
+        progressEl.textContent = 'ソークテスト用モデルを読み込み中...';
+        const poseHit = await fetchFirst([
+          'kineflow_v2_1_commercial.kfw',
+          'kineflow_v2_1_static.kfw',
+'kineflow_v1_static.kfw',
+        ]);
+        if (!poseHit) throw new Error('利用可能な .kfw モデルが見つかりません。');
+        const liftHit = await fetchFirst(['kinelift_3d.k3d']);
+
+        const engine = await PoseGpuEngine.create(poseHit.bytes);
+        const lifter = liftHit ? PoseLifter3dEngine.create(liftHit.bytes) : null;
+        let iw = 0;
+        let ih = 0;
+        const allE2e = [];
+        const windowMs = 10000;
+        const numWindows = Math.max(1, Math.ceil(durationMs / windowMs));
+        const buckets = Array.from({ length: numWindows }, () => ({ e2e: [], gpu: [], heapMb: null }));
+        let totalElapsedSec = 0;
+
+        try {
+          const isStatic = poseHit.name.toLowerCase().includes('static');
+          engine.set_temporal_enabled(!isStatic);
+          iw = engine.input_width();
+          ih = engine.input_height();
+          const input = new Float32Array(3 * iw * ih);
+          for (let i = 0; i < input.length; i++) input[i] = ((i * 37) % 100) / 100 - 0.5;
+          const kptsDummy = new Float32Array(51);
+          kptsDummy[5 * 3] = 0.56; kptsDummy[5 * 3 + 1] = 0.30; kptsDummy[5 * 3 + 2] = 0.95;
+          kptsDummy[6 * 3] = 0.44; kptsDummy[6 * 3 + 1] = 0.30; kptsDummy[6 * 3 + 2] = 0.95;
+          kptsDummy[11 * 3] = 0.54; kptsDummy[11 * 3 + 1] = 0.65; kptsDummy[11 * 3 + 2] = 0.90;
+          kptsDummy[12 * 3] = 0.46; kptsDummy[12 * 3 + 1] = 0.65; kptsDummy[12 * 3 + 2] = 0.90;
+
+          for (let i = 0; i < 8; i++) {
+            const out = await engine.infer_tensor(input, i === 0);
+            if (lifter) lifter.lift_2d_raw(out || kptsDummy, 1280, 720);
+          }
+
+          const hasTs = engine.has_timestamp_query();
+          const tStart = performance.now();
+          let iter = 0;
+
+          while (!soakAbort) {
+            const now = performance.now();
+            const elapsed = now - tStart;
+            if (elapsed >= durationMs) break;
+            const bIdx = Math.min(numWindows - 1, Math.floor(elapsed / windowMs));
+            const b = buckets[bIdx];
+
+            const tf0 = performance.now();
+            const out = await engine.infer_tensor(input, false);
+            if (lifter) lifter.lift_2d_raw(out || kptsDummy, 1280, 720);
+            const dt = performance.now() - tf0;
+
+            b.e2e.push(dt);
+            allE2e.push(dt);
+            if (hasTs) {
+              const g = engine.last_gpu_ms();
+              if (g > 0 && g < 1000) b.gpu.push(g);
+            }
+            if (performance.memory?.usedJSHeapSize) {
+              b.heapMb = performance.memory.usedJSHeapSize / (1024 * 1024);
+            }
+            iter++;
+            if (iter % 10 === 0) {
+              const rem = Math.max(0, (durationMs - (performance.now() - tStart)) / 1000);
+              progressEl.textContent = `60秒ソークテスト実行中... 残り ${rem.toFixed(1)}s (${iter} frames, ${poseHit.name}${lifter ? ' + K3D1' : ''})`;
+              await new Promise((r) => setTimeout(r, 0));
+            }
+          }
+          totalElapsedSec = Math.max(0.001, (performance.now() - tStart) / 1000);
+        } finally {
+          if (typeof engine.free === 'function') engine.free();
+          if (lifter && typeof lifter.free === 'function') lifter.free();
+        }
+
+        const rows = [];
+        for (let i = 0; i < numWindows; i++) {
+          const b = buckets[i];
+          if (!b.e2e.length) continue;
+          const s = stats(b.e2e);
+          const winStart = i * 10;
+          const winEnd = Math.min(totalElapsedSec, (i + 1) * 10);
+          const winSec = Math.max(0.001, winEnd - winStart);
+          const gpuAvg = b.gpu.length ? b.gpu.reduce((a, c) => a + c, 0) / b.gpu.length : null;
+          rows.push({
+            label: `${winStart}–${Math.min(durationMs / 1000, (i + 1) * 10)}s`,
+            frames: b.e2e.length,
+            wallFps: b.e2e.length / winSec,
+            fps: s.fps,
+            avgMs: s.avg,
+            p95Ms: s.p95,
+            gpuMs: gpuAvg,
+            heapMb: b.heapMb,
+          });
+        }
+
+        soakBody.replaceChildren();
+        for (const r of rows) {
+          const tr = document.createElement('tr');
+          const cLbl = document.createElement('td');
+          const s = document.createElement('strong');
+          s.textContent = r.label;
+          cLbl.appendChild(s);
+          const cF = document.createElement('td'); cF.className = 'num'; cF.textContent = String(r.frames);
+          const cFps = document.createElement('td'); cFps.className = 'num status-ok'; cFps.textContent = r.wallFps.toFixed(1);
+          const cAvg = document.createElement('td'); cAvg.className = 'num'; cAvg.textContent = `${r.avgMs.toFixed(2)} ms`;
+          const cP95 = document.createElement('td'); cP95.className = 'num'; cP95.textContent = `${r.p95Ms.toFixed(2)} ms`;
+          const cGpu = document.createElement('td'); cGpu.className = 'num'; cGpu.textContent = r.gpuMs != null ? `${r.gpuMs.toFixed(2)} ms` : '-';
+          const cHeap = document.createElement('td'); cHeap.className = 'num'; cHeap.textContent = r.heapMb != null ? `${r.heapMb.toFixed(1)} MB` : '-';
+          tr.append(cLbl, cF, cFps, cAvg, cP95, cGpu, cHeap);
+          soakBody.appendChild(tr);
+        }
+
+        const overall = stats(allE2e);
+        const overallWallFps = allE2e.length / totalElapsedSec;
+        const driftPct = rows.length >= 2 && rows[0].wallFps > 0
+          ? (rows[rows.length - 1].wallFps / rows[0].wallFps) * 100
+          : null;
+        const summaryText = `合計 ${allE2e.length} frames / ${totalElapsedSec.toFixed(1)}s | Wall-Clock ${overallWallFps.toFixed(1)} FPS (avg infer ${overall.avg.toFixed(2)} ms, p95 ${overall.p95.toFixed(2)} ms)${driftPct != null ? ` | Thermal Drift (last10s/first10s): ${driftPct.toFixed(1)}%` : ''}`;
+        soakSummary.textContent = summaryText;
+
+        const mdLines = [
+          '### SkelLift 60s Stability & Thermal Soak (Synthetic Tensor)',
+          `- **Model**: ${poseHit.name}${lifter ? ' + kinelift_3d.k3d' : ''} (${iw}x${ih})`,
+          `- **GPU**: ${envInfo.adapterName} (${envInfo.vendor} / ${envInfo.arch})`,
+          `- **WebGPU Features**: shader-f16=${envInfo.hasF16}, timestamp-query=${envInfo.hasTs}`,
+          `- **UserAgent**: \`${envInfo.ua}\``,
+          `- **Status**: ${soakAbort ? 'Aborted' : 'Completed'} | ${summaryText}`,
+          '',
+          '| Window | Frames | Wall FPS | Avg Infer | p95 Infer | Avg GPU | JS Heap |',
+          '| :--- | ---: | ---: | ---: | ---: | ---: | ---: |',
+          ...rows.map((r) => `| ${r.label} | ${r.frames} | ${r.wallFps.toFixed(1)} | ${r.avgMs.toFixed(2)} ms | ${r.p95Ms.toFixed(2)} ms | ${r.gpuMs != null ? `${r.gpuMs.toFixed(2)} ms` : '-'} | ${r.heapMb != null ? `${r.heapMb.toFixed(1)} MB` : '-'} |`),
+        ];
+        const soakMd = mdLines.join('\n');
+        mdOut.textContent = soakMd;
+        lastReport = { env: envInfo, soak: { rows, overall, driftPct, aborted: soakAbort }, markdown: soakMd };
+        btnCopy.disabled = false;
+        progressEl.textContent = soakAbort ? 'ソークテストを中断しました。' : '60秒ソークテスト完了！';
+        return lastReport;
+      } finally {
+        btnRun.disabled = false;
+        btnSoak.disabled = false;
+        btnSoakStop.disabled = true;
+      }
+    }
+
+    btnRun.onclick = () => { runAll().catch((e) => { progressEl.textContent = 'エラー: ' + (e?.message || e); }); };
+    btnSoak.onclick = () => { runSoak(60000).catch((e) => { progressEl.textContent = 'ソークエラー: ' + (e?.message || e); }); };
+    btnSoakStop.onclick = () => { soakAbort = true; };
+    btnCopy.onclick = async () => {
+      if (!lastReport?.markdown) return;
+      let copied = false;
+      try {
+        await navigator.clipboard.writeText(lastReport.markdown);
+        copied = true;
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = lastReport.markdown;
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand('copy');
+        ta.remove();
+      }
+      btnCopy.textContent = copied ? 'コピーしました！' : 'コピー失敗（手動選択してください）';
+      setTimeout(() => { btnCopy.textContent = '結果を Markdown コピー'; }, 1500);
+    };
+
+    window.__deviceBench = { runAll, runSoak, getResults: () => lastReport };
+    probeEnv();
+  </script>
+</body>
+</html>

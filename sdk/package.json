@@ -1,0 +1,30 @@
+{
+  "name": "@skellift/webgpu",
+  "version": "0.1.0",
+  "description": "TypeScript/JS wrapper for the SkelLift client-side WebGPU 2D+3D pose estimation SDK (zero video upload, iOS Safari WebGPU compatible).",
+  "type": "module",
+  "main": "./index.js",
+  "module": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.js"
+    }
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "LICENSE"
+  ],
+  "license": "MIT",
+  "keywords": [
+    "webgpu",
+    "wasm",
+    "pose-estimation",
+    "3d-pose",
+    "computer-vision",
+    "safari",
+    "skellift"
+  ]
+}

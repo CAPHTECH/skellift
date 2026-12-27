@@ -1,0 +1,24 @@
+# Rust / WASM build outputs
+engine/target/
+engine/pkg/
+**/*.rs.bk
+
+# Binary model weights (distributed via Releases / subscriber portal)
+*.kfw
+*.kdet
+*.k3d
+*.pth
+*.pt
+*.safetensors
+*.onnx
+*.zip
+
+# JS / Python / OS / env temp files
+node_modules/
+__pycache__/
+*.py[cod]
+.env*
+.DS_Store
+*.log
+*.pem
+*.key

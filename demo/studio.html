@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SkelLift Studio — WebGPU 2D+3D SDK Demo</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #263244;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #2dd4bf;
+      --accent-dark: #0f766e;
+      --good: #3fb950;
+      --warn: #d29922;
+      --bad: #f85149;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px 20px 28px;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .brand h1 { margin: 0; font-size: 20px; letter-spacing: 0.01em; color: #f8fafc; }
+    .pill-privacy {
+      background: rgba(45, 212, 191, 0.14);
+      border: 1px solid var(--accent);
+      color: #5eead4;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .pill-model {
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .meta-inputs { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input[type="text"] {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 13px;
+      width: 170px;
+    }
+    a.nav-link { color: #38bdf8; text-decoration: none; font-size: 13px; margin-left: 4px; }
+    a.nav-link:hover { text-decoration: underline; }
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 14px;
+      padding: 10px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    button, select, label.btn-file {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    button:hover, select:hover, label.btn-file:hover { background: #293548; }
+    button.primary { background: var(--accent-dark); border-color: var(--accent); color: #f0fdfa; }
+    button.primary:hover { background: #115e59; }
+    button.active { background: #0369a1; border-color: #38bdf8; color: #f0f9ff; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    input[type="file"] { display: none; }
+    .sep { width: 1px; height: 24px; background: var(--border); margin: 0 2px; }
+    .chk { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: #cbd5e1; cursor: pointer; }
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(420px, 1.35fr) minmax(340px, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 980px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .stage-wrap video,
+    .stage-wrap canvas,
+    .stage-wrap img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .stage-wrap.mirror video,
+    .stage-wrap.mirror canvas.video-mirror {
+      transform: scaleX(-1);
+    }
+    #countdown {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 112px;
+      font-weight: 800;
+      color: #f8fafc;
+      background: rgba(2, 6, 23, 0.45);
+      text-shadow: 0 4px 24px rgba(0, 0, 0, 0.8);
+      pointer-events: none;
+      z-index: 10;
+    }
+    .stage-badge {
+      position: absolute;
+      left: 12px;
+      top: 12px;
+      z-index: 8;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      font-size: 12px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      pointer-events: none;
+    }
+    .stage-status {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .side { display: flex; flex-direction: column; gap: 12px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 14px;
+      color: #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .score-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .score-num { font-size: 42px; font-weight: 800; line-height: 1; color: #f8fafc; }
+    .score-unit { font-size: 14px; color: var(--muted); margin-left: 4px; }
+    .grade-badge {
+      width: 62px;
+      height: 62px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      font-weight: 800;
+      border: 2px solid var(--border);
+      background: var(--surface-2);
+    }
+    .grade-S, .grade-A { border-color: var(--good); color: var(--good); background: rgba(63, 185, 80, 0.12); }
+    .grade-B { border-color: var(--warn); color: var(--warn); background: rgba(210, 153, 34, 0.12); }
+    .grade-C { border-color: var(--bad); color: var(--bad); background: rgba(248, 81, 73, 0.12); }
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .metric-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--muted);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+    .metric-box.good { border-left-color: var(--good); }
+    .metric-box.warn { border-left-color: var(--warn); }
+    .metric-box.bad { border-left-color: var(--bad); }
+    .metric-label { font-size: 11.5px; color: var(--muted); margin-bottom: 3px; }
+    .metric-val { font-size: 18px; font-weight: 700; color: #f8fafc; }
+    .metric-sub { font-size: 11px; color: #cbd5e1; margin-top: 2px; }
+    .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .snap-slot {
+      background: #020617;
+      border: 1px dashed #334155;
+      border-radius: 10px;
+      padding: 6px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .snap-slot.filled { border-style: solid; border-color: var(--accent); }
+    .snap-slot img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; border-radius: 6px; background: #000; display: block; }
+    .snap-caption { font-size: 11.5px; color: #cbd5e1; margin-top: 5px; }
+    .delta-summary {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+    .delta-good { color: var(--good); font-weight: 700; }
+    .delta-bad { color: var(--bad); font-weight: 700; }
+    .advice-list { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.6; color: #e2e8f0; }
+    #view3d {
+      width: 100%;
+      height: 270px;
+      display: block;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      cursor: grab;
+      touch-action: none;
+      background: #020617;
+    }
+    #view3d:active { cursor: grabbing; }
+    .bio3d-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .bio3d-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+      text-align: center;
+    }
+    .bio3d-lbl { font-size: 10.5px; color: var(--muted); }
+    .bio3d-val { font-size: 14px; font-weight: 700; color: #38bdf8; margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>SkelLift Studio</h1>
+      <span class="pill-privacy">100% ローカル処理（映像送信なし）</span>
+      <span id="modelBadge" class="pill-model">モデル読込中...</span>
+    </div>
+    <div class="meta-inputs">
+      <input id="inpStudio" type="text" placeholder="ラベル / チーム名（任意）" />
+      <input id="inpClient" type="text" placeholder="被写体メモ（任意）" />
+      <a class="nav-link" href="./index.html">SDK / Pricing</a>
+      <a class="nav-link" href="./bench.html">Device Bench</a>
+</div>
+  </header>
+
+  <section class="toolbar">
+    <button id="btnCam" class="primary">カメラ開始</button>
+    <select id="selCam" title="カメラ選択"><option value="">標準カメラ</option></select>
+    <button id="btnStop">停止</button>
+    <label class="btn-file">写真 / 動画を読込<input id="fileMedia" type="file" accept="image/*,video/*" /></label>
+    <label class="chk"><input id="chkMirror" type="checkbox" checked />ミラー反転</label>
+    <div class="sep"></div>
+    <label class="chk"><input id="chkTimer" type="checkbox" />3秒タイマー</label>
+    <button id="btnBefore">Before 撮影</button>
+    <button id="btnAfter">After 撮影</button>
+    <button id="btnClearCmp">比較クリア</button>
+    <div class="sep"></div>
+    <button id="btnExport" class="primary" disabled>可視化レポート PNG 出力</button>
+  </section>
+
+  <main class="workspace">
+    <div>
+      <div id="stageWrap" class="stage-wrap mirror">
+        <video id="video" autoplay playsinline muted loop></video>
+        <canvas id="overlay"></canvas>
+        <img id="snapPreview" alt="snapshot preview" style="display:none; background:#020617;" />
+        <div id="countdown">3</div>
+        <div id="stageBadge" class="stage-badge">待機中</div>
+      </div>
+      <div class="stage-status">
+        <span id="statusMsg">「カメラ開始」または「写真 / 動画を読込」で姿勢チェックを開始できます。</span>
+        <span id="perfPill">FPS: - | GPU: -</span>
+      </div>
+    </div>
+
+    <aside class="side">
+      <div class="card">
+        <h2>
+          <span>リアルタイム姿勢スコア</span>
+          <span id="viewLabel" style="font-size:12px; color:var(--accent);">自動判定: 正面</span>
+        </h2>
+        <div class="score-row">
+          <div>
+            <span id="scoreVal" class="score-num">-</span><span class="score-unit">/ 100点</span>
+          </div>
+          <div id="gradeBadge" class="grade-badge">-</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>アライメント指標</h2>
+        <div id="metricsGrid" class="metrics-grid"></div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>3D 骨格ビュー（ドラッグで360°回転）</span>
+          <span id="lift3dBadge" style="font-size:11.5px; color:#38bdf8;">Lift3D: -</span>
+        </h2>
+        <canvas id="view3d" width="520" height="270"></canvas>
+        <div class="bio3d-grid">
+          <div class="bio3d-item"><div class="bio3d-lbl">3D 頭部前傾</div><div id="b3Head" class="bio3d-val">-</div></div>
+          <div class="bio3d-item"><div class="bio3d-lbl">3D 肩回旋(Yaw)</div><div id="b3Yaw" class="bio3d-val">-</div></div>
+          <div class="bio3d-item"><div class="bio3d-lbl">3D 体幹傾き</div><div id="b3Trunk" class="bio3d-val">-</div></div>
+          <div class="bio3d-item"><div class="bio3d-lbl">3D 膝角(L/R)</div><div id="b3Knee" class="bio3d-val">-</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>Before / After 比較</span>
+          <span id="previewNote" style="font-size:11px; color:var(--muted);">クリックで拡大 / ライブ復帰</span>
+        </h2>
+        <div class="compare-grid">
+          <div id="slotBefore" class="snap-slot">
+            <img id="imgBefore" alt="before" style="display:none;" />
+            <div id="capBefore" class="snap-caption">Before: 未撮影</div>
+          </div>
+          <div id="slotAfter" class="snap-slot">
+            <img id="imgAfter" alt="after" style="display:none;" />
+            <div id="capAfter" class="snap-caption">After: 未撮影</div>
+          </div>
+        </div>
+        <div id="deltaSummary" class="delta-summary" style="display:none;"></div>
+      </div>
+
+      <div class="card">
+        <h2>計測コメント</h2>
+        <ul id="adviceList" class="advice-list">
+          <li>カメラを開始すると、肩・骨盤・頭部・体幹の幾何座標から自動でコメントを表示します。</li>
+        </ul>
+      </div>
+    </aside>
+  </main>
+
+    <footer style="max-width:1440px;margin:18px auto 24px;padding:10px 18px;border-top:1px solid #263244;font-size:11.5px;color:#94a3b8;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;">
+      <span>本デモは 18 歳以上の開発者向け <strong>SkelLift</strong> WebGPU 推論 SDK の技術ショーケースです。出力は骨格座標の幾何計測値のみであり、医療診断・治療・健康助言を目的とするものではありません。</span>
+      <span><a href="./index.html" style="color:#2dd4bf;text-decoration:none;">SDK Overview &amp; Licensing →</a></span>
+    </footer>
+  <script type="module">
+    import init, { PoseGpuEngine, PersonDetectorEngine, PoseLifter3dEngine } from '../engine/pkg/skellift_webgpu.js';
+    import {
+      analyzePosture,
+      analyzePosture3D,
+      comparePostures,
+      detectViewMode,
+      drawPostureOverlay,
+      drawSkeleton3D,
+      renderReportPngDataUrl,
+    } from './posture_math.js';
+
+    const video = document.getElementById('video');
+    const stageWrap = document.getElementById('stageWrap');
+    const overlay = document.getElementById('overlay');
+    const octx = overlay.getContext('2d');
+    const snapPreview = document.getElementById('snapPreview');
+    const countdownEl = document.getElementById('countdown');
+    const stageBadge = document.getElementById('stageBadge');
+    const modelBadge = document.getElementById('modelBadge');
+    const statusMsg = document.getElementById('statusMsg');
+    const perfPill = document.getElementById('perfPill');
+    const selCam = document.getElementById('selCam');
+    const chkMirror = document.getElementById('chkMirror');
+    const chkTimer = document.getElementById('chkTimer');
+    const inpStudio = document.getElementById('inpStudio');
+    const inpClient = document.getElementById('inpClient');
+    const btnExport = document.getElementById('btnExport');
+    const viewLabel = document.getElementById('viewLabel');
+    const scoreVal = document.getElementById('scoreVal');
+    const gradeBadge = document.getElementById('gradeBadge');
+    const metricsGrid = document.getElementById('metricsGrid');
+    const adviceList = document.getElementById('adviceList');
+    const slotBefore = document.getElementById('slotBefore');
+    const slotAfter = document.getElementById('slotAfter');
+    const imgBefore = document.getElementById('imgBefore');
+    const imgAfter = document.getElementById('imgAfter');
+    const capBefore = document.getElementById('capBefore');
+    const capAfter = document.getElementById('capAfter');
+    const deltaSummary = document.getElementById('deltaSummary');
+    const view3d = document.getElementById('view3d');
+    const ctx3d = view3d.getContext('2d');
+    const lift3dBadge = document.getElementById('lift3dBadge');
+    const b3Head = document.getElementById('b3Head');
+    const b3Yaw = document.getElementById('b3Yaw');
+    const b3Trunk = document.getElementById('b3Trunk');
+    const b3Knee = document.getElementById('b3Knee');
+
+    // Persist studio name in localStorage
+    const STUDIO_KEY = 'skellift_studio_name';
+    try {
+      inpStudio.value = localStorage.getItem(STUDIO_KEY) || '';
+      inpStudio.addEventListener('input', () => {
+        localStorage.setItem(STUDIO_KEY, inpStudio.value);
+      });
+    } catch {
+      // ignore storage failure
+    }
+
+    let wasmReady = false;
+    let engine = null;
+    let detector = null;
+    let lifter3d = null;
+    let lastKpts3d = null;
+    let lastAnalysis3d = null;
+    const cam3d = { yaw: 0.45, pitch: 0.16, zoom: 1.0 };
+    let dragState = null;
+
+    view3d.addEventListener('pointerdown', (ev) => {
+      dragState = { x: ev.clientX, y: ev.clientY, yaw: cam3d.yaw, pitch: cam3d.pitch };
+      view3d.setPointerCapture(ev.pointerId);
+    });
+    view3d.addEventListener('pointermove', (ev) => {
+      if (!dragState) return;
+      cam3d.yaw = dragState.yaw + (ev.clientX - dragState.x) * 0.012;
+      cam3d.pitch = Math.max(-1.05, Math.min(1.05, dragState.pitch + (ev.clientY - dragState.y) * 0.009));
+      drawSkeleton3D(ctx3d, lastKpts3d, lastKpts, view3d.width, view3d.height, cam3d);
+    });
+    view3d.addEventListener('pointerup', () => { dragState = null; });
+    view3d.addEventListener('pointercancel', () => { dragState = null; });
+    view3d.addEventListener('dblclick', () => {
+      cam3d.yaw = 0.45; cam3d.pitch = 0.16; cam3d.zoom = 1.0;
+      drawSkeleton3D(ctx3d, lastKpts3d, lastKpts, view3d.width, view3d.height, cam3d);
+    });
+    view3d.addEventListener('wheel', (ev) => {
+      ev.preventDefault();
+      cam3d.zoom = Math.max(0.55, Math.min(2.2, cam3d.zoom * (ev.deltaY > 0 ? 0.92 : 1.08)));
+      drawSkeleton3D(ctx3d, lastKpts3d, lastKpts, view3d.width, view3d.height, cam3d);
+    }, { passive: false });
+    let running = false;
+    let loopGen = 0;
+    let stream = null;
+    let mediaUrl = null;
+    let sourceKind = 'idle'; // 'camera' | 'video' | 'image' | 'idle'
+    let staticDrawTimer = null;
+    let viewMode = 'front';
+    let emaAbsYaw = null;
+    let lastKpts = null;
+    let lastAnalysis = null;
+    let beforeSnap = null;
+    let afterSnap = null;
+    let previewing = null; // null | 'before' | 'after'
+    let totalFrames = 0;
+    let lastValidCount = 0;
+
+    // WebKit/Safari has known bugs with importExternalTexture(HTMLVideoElement) on live getUserMedia streams
+    // (black texture, unrotated portrait buffers, multi-call failures). Use 2D-canvas RGBA crop on WebKit.
+    const isIOS = /iPad|iPhone|iPod/i.test(navigator.userAgent);
+    const isSafari = /Safari\//i.test(navigator.userAgent) && !/(Chrome|Chromium|Edg|OPR|CriOS|FxiOS)\//i.test(navigator.userAgent);
+    const isWebKit = isIOS || isSafari;
+    let useCanvasFallback = isWebKit;
+    let loadEnginesPromise = null;
+    const poseCropCanvas = document.createElement('canvas');
+    const poseCropCtx = poseCropCanvas.getContext('2d', { willReadFrequently: true });
+    const detCropCanvas = document.createElement('canvas');
+    detCropCanvas.width = 320;
+    detCropCanvas.height = 256;
+    const detCropCtx = detCropCanvas.getContext('2d', { willReadFrequently: true });
+
+    function drawVideoRoiToRgba(canvas, ctx, videoEl, roi, dstW, dstH) {
+      if (canvas.width !== dstW || canvas.height !== dstH) {
+        canvas.width = dstW;
+        canvas.height = dstH;
+      }
+      ctx.clearRect(0, 0, dstW, dstH);
+      const vw = videoEl.videoWidth || dstW;
+      const vh = videoEl.videoHeight || dstH;
+      const rx0 = roi[0], ry0 = roi[1], rw = roi[2], rh = roi[3];
+      const vx0 = Math.max(0, rx0);
+      const vy0 = Math.max(0, ry0);
+      const vx1 = Math.min(1, rx0 + rw);
+      const vy1 = Math.min(1, ry0 + rh);
+      if (vx1 > vx0 && vy1 > vy0 && rw > 1e-6 && rh > 1e-6) {
+        const sx = vx0 * vw;
+        const sy = vy0 * vh;
+        const sw = (vx1 - vx0) * vw;
+        const sh = (vy1 - vy0) * vh;
+        const dx = ((vx0 - rx0) / rw) * dstW;
+        const dy = ((vy0 - ry0) / rh) * dstH;
+        const dw = ((vx1 - vx0) / rw) * dstW;
+        const dh = ((vy1 - vy0) / rh) * dstH;
+        ctx.drawImage(videoEl, sx, sy, sw, sh, dx, dy, dw, dh);
+      }
+      return ctx.getImageData(0, 0, dstW, dstH).data;
+    }
+
+    // Expose helpers for automated verification
+    window.__postureApp = {
+      renderReportPngDataUrl,
+      analyzePosture,
+      analyzePosture3D,
+      comparePostures,
+      detectViewMode,
+      getEngine: () => engine,
+      getLifter3d: () => lifter3d,
+      getViewMode: () => viewMode,
+      getLastAnalysis: () => lastAnalysis,
+      getLastAnalysis3d: () => lastAnalysis3d,
+      getLastKpts3d: () => lastKpts3d,
+      captureSlot: (slot) => captureSnapshot(slot),
+      setSyntheticMode: (mode) => startSyntheticDemo(mode),
+    };
+
+    function syncMirrorClass() {
+      if (chkMirror.checked && sourceKind === 'camera') {
+        stageWrap.classList.add('mirror');
+      } else {
+        stageWrap.classList.remove('mirror');
+      }
+    }
+    chkMirror.onchange = syncMirrorClass;
+
+    function updateViewLabel(mode, yawDeg, source) {
+      const mText = mode === 'front' ? '正面' : '側面';
+      if (source === '3d' && Number.isFinite(yawDeg)) {
+        viewLabel.textContent = `自動判定: ${mText} (Yaw ${Math.round(Math.abs(yawDeg))}°)`;
+      } else {
+        viewLabel.textContent = `自動判定: ${mText}`;
+      }
+    }
+
+    async function ensureWasm() {
+      if (!wasmReady) {
+        await init();
+        wasmReady = true;
+      }
+    }
+
+    async function ensureEngine() {
+      if (engine) return engine;
+      if (loadEnginesPromise) return loadEnginesPromise;
+      loadEnginesPromise = (async () => {
+        await ensureWasm();
+        const candidates = [
+          'kineflow_v2_1_commercial.kfw',
+          'kineflow_v2_1_static.kfw',
+'kineflow_v1.kfw',
+          'kineflow_v1_static.kfw',
+        ];
+        for (const name of candidates) {
+          const resp = await fetch(`./${name}`);
+          if (!resp.ok) continue;
+          const buf = new Uint8Array(await resp.arrayBuffer());
+          const e = await PoseGpuEngine.create(buf);
+          const isStatic = name.toLowerCase().includes('static');
+          e.set_temporal_enabled(!isStatic);
+          e.set_filter_params(true, 2.5, 22.0);
+          e.set_roi_tracking(true);
+          engine = e;
+          modelBadge.textContent = `${name} (v${e.model_version()}, f16=${e.has_shader_f16() ? 'on' : 'off'}${useCanvasFallback ? ', canvas-rgba' : ''})`;
+          break;
+        }
+        if (!engine) {
+          throw new Error('推論モデル (.kfw) が見つかりませんでした。');
+        }
+        // Load optional KineDet-nano detector (v2.1 preferred)
+        for (const detName of ['kinedet_nano_v2_1.kdet', 'kinedet_nano.kdet']) {
+          try {
+            const resp = await fetch(`./${detName}`);
+            if (!resp.ok) continue;
+            const buf = new Uint8Array(await resp.arrayBuffer());
+            detector = await PersonDetectorEngine.create(buf);
+            break;
+          } catch {
+            // optional
+          }
+        }
+        // Load optional KineLift-3D lifter (.k3d)
+        if (!lifter3d) {
+          try {
+            const resp = await fetch('./kinelift_3d.k3d');
+            if (resp.ok) {
+              const buf = new Uint8Array(await resp.arrayBuffer());
+              lifter3d = PoseLifter3dEngine.create(buf);
+              lift3dBadge.textContent = `Lift3D: ready (${lifter3d.num_tensors()}t)`;
+            } else {
+              lift3dBadge.textContent = 'Lift3D: 未同梱（2Dのみ）';
+              drawSkeleton3D(ctx3d, null, null, view3d.width, view3d.height, cam3d, { noModelMessage: '3D モデル未同梱（公開プレビューは 2D のみ）' });
+            }
+          } catch {
+            lift3dBadge.textContent = 'Lift3D: 未同梱（2Dのみ）';
+            drawSkeleton3D(ctx3d, null, null, view3d.width, view3d.height, cam3d, { noModelMessage: '3D モデル未同梱（公開プレビューは 2D のみ）' });
+          }
+        }
+        return engine;
+      })();
+      try {
+        return await loadEnginesPromise;
+      } catch (err) {
+        loadEnginesPromise = null;
+        throw err;
+      }
+    }
+
+    function fmtAngle(v) {
+      return v == null ? '-' : `${Math.abs(v).toFixed(1)}°`;
+    }
+
+    function renderAnalysisUi(a) {
+      if (!a || !a.hasData) {
+        scoreVal.textContent = '-';
+        gradeBadge.textContent = '-';
+        gradeBadge.className = 'grade-badge';
+      } else {
+        scoreVal.textContent = String(a.score);
+        gradeBadge.textContent = a.grade;
+        gradeBadge.className = `grade-badge grade-${a.grade}`;
+      }
+
+      const cards = viewMode === 'front'
+        ? [
+            { label: '肩の傾き', val: fmtAngle(a?.shoulderTiltDeg), sub: a?.labels.shoulderTilt || '-', sev: a?.status.shoulderTilt || 'na' },
+            { label: '骨盤の傾き', val: fmtAngle(a?.pelvicTiltDeg), sub: a?.labels.pelvicTilt || '-', sev: a?.status.pelvicTilt || 'na' },
+            { label: '頭部の傾き', val: fmtAngle(a?.headTiltDeg), sub: a?.labels.headTilt || '-', sev: a?.status.headTilt || 'na' },
+            { label: '頭部シフト', val: a?.headOffsetPct == null ? '-' : `${Math.abs(a.headOffsetPct).toFixed(0)}%`, sub: '肩中心とのズレ', sev: a?.status.headOffset || 'na' },
+            { label: '体幹の傾き', val: fmtAngle(a?.trunkLeanDeg), sub: a?.labels.trunkLean || '-', sev: a?.status.trunkLean || 'na' },
+            { label: '膝角度 (左/右)', val: `${fmtAngle(a?.leftKneeDeg)} / ${fmtAngle(a?.rightKneeDeg)}`, sub: '立位目安 180°', sev: a?.status.leftKnee === 'bad' || a?.status.rightKnee === 'bad' ? 'bad' : (a?.status.leftKnee === 'warn' || a?.status.rightKnee === 'warn' ? 'warn' : (a?.leftKneeDeg != null || a?.rightKneeDeg != null ? 'good' : 'na')) },
+          ]
+        : [
+            { label: '頭部前傾角', val: fmtAngle(a?.forwardHeadDeg), sub: `耳-肩 (${a?.activeSide === 'right' ? '右側面' : '左側面'})`, sev: a?.status.forwardHead || 'na' },
+            { label: '体幹前後傾', val: fmtAngle(a?.trunkLeanDeg), sub: a?.labels.trunkLean || '-', sev: a?.status.trunkLean || 'na' },
+            { label: '左膝角度', val: fmtAngle(a?.leftKneeDeg), sub: '立位目安 180°', sev: a?.status.leftKnee || 'na' },
+            { label: '右膝角度', val: fmtAngle(a?.rightKneeDeg), sub: '立位目安 180°', sev: a?.status.rightKnee || 'na' },
+          ];
+
+      metricsGrid.innerHTML = cards.map((c) => `
+        <div class="metric-box ${c.sev}">
+          <div class="metric-label">${c.label}</div>
+          <div class="metric-val">${c.val}</div>
+          <div class="metric-sub">${c.sub}</div>
+        </div>
+      `).join('');
+
+      const adv = a?.advice || ['人物が画角に入るように立ってください。'];
+      adviceList.innerHTML = adv.map((t) => `<li>${t}</li>`).join('');
+    }
+
+    function syncCanvasSize() {
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      if (vw > 0 && vh > 0 && (overlay.width !== vw || overlay.height !== vh)) {
+        overlay.width = vw;
+        overlay.height = vh;
+        const ratio = vw / vh;
+        stageWrap.style.aspectRatio = `${vw} / ${vh}`;
+        if (ratio < 0.9) stageWrap.style.maxHeight = '76vh';
+        else stageWrap.style.maxHeight = '';
+      }
+    }
+
+    async function refreshCameras(selectedId) {
+      if (!navigator.mediaDevices?.enumerateDevices) return;
+      try {
+        const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+        const prev = selectedId ?? selCam.value;
+        selCam.innerHTML = '<option value="">標準カメラ</option>';
+        cams.forEach((d, idx) => {
+          const opt = document.createElement('option');
+          opt.value = d.deviceId;
+          opt.textContent = d.label || `カメラ ${idx + 1}`;
+          selCam.appendChild(opt);
+        });
+        if (prev && [...selCam.options].some((o) => o.value === prev)) selCam.value = prev;
+      } catch {
+        // ignore
+      }
+    }
+
+    function stopAll() {
+      running = false;
+      loopGen++;
+      if (staticDrawTimer) {
+        clearInterval(staticDrawTimer);
+        staticDrawTimer = null;
+      }
+      if (stream) {
+        stream.getTracks().forEach((t) => t.stop());
+        stream = null;
+      }
+      if (mediaUrl) {
+        URL.revokeObjectURL(mediaUrl);
+        mediaUrl = null;
+      }
+      video.srcObject = null;
+      video.removeAttribute('src');
+      sourceKind = 'idle';
+      lastKpts = null;
+      lastAnalysis = null;
+      lastAnalysis3d = null;
+      emaAbsYaw = null;
+      totalFrames = 0;
+      lastValidCount = 0;
+      if (engine) engine.reset_state();
+      if (lifter3d) lifter3d.reset_state();
+      syncMirrorClass();
+      stageBadge.textContent = '待機中';
+      perfPill.textContent = 'FPS: - | GPU: -';
+      octx.clearRect(0, 0, overlay.width, overlay.height);
+    }
+
+    async function startInferenceLoop() {
+      await ensureEngine();
+      const myGen = ++loopGen;
+      running = true;
+      totalFrames = 0;
+      lastValidCount = 0;
+      let inFlight = false;
+      let frames = 0;
+      let lastTick = performance.now();
+
+      const processOneFrame = async () => {
+        if (!running || myGen !== loopGen || !engine || video.readyState < 2) return;
+        syncCanvasSize();
+        const vw = video.videoWidth || 640;
+        const vh = video.videoHeight || 480;
+        const t0 = performance.now();
+        if (detector && (totalFrames === 0 || lastValidCount < 4)) {
+          let detRaw;
+          if (useCanvasFallback) {
+            const droi = detector.letterbox_roi_for(vw, vh);
+            const drgba = drawVideoRoiToRgba(detCropCanvas, detCropCtx, video, droi, 320, 256);
+            detRaw = await detector.detect_rgba(drgba, vw, vh, 0.35, 0.45, 5);
+          } else {
+            try {
+              detRaw = await detector.detect_video(video, 0.35, 0.45, 5);
+            } catch {
+              useCanvasFallback = true;
+              const droi = detector.letterbox_roi_for(vw, vh);
+              const drgba = drawVideoRoiToRgba(detCropCanvas, detCropCtx, video, droi, 320, 256);
+              detRaw = await detector.detect_rgba(drgba, vw, vh, 0.35, 0.45, 5);
+            }
+          }
+          if (detRaw.length >= 5) {
+            engine.set_roi_from_box(detRaw[0], detRaw[1], detRaw[2], detRaw[3], vw, vh);
+          }
+        }
+        let kpts;
+        if (useCanvasFallback) {
+          const iw = engine.input_width();
+          const ih = engine.input_height();
+          const proi = engine.ensure_roi_initialized(vw, vh);
+          const prgba = drawVideoRoiToRgba(poseCropCanvas, poseCropCtx, video, proi, iw, ih);
+          kpts = await engine.infer_rgba(prgba, vw, vh, t0);
+        } else {
+          try {
+            kpts = await engine.infer_video(video, t0);
+          } catch {
+            useCanvasFallback = true;
+            const iw = engine.input_width();
+            const ih = engine.input_height();
+            const proi = engine.ensure_roi_initialized(vw, vh);
+            const prgba = drawVideoRoiToRgba(poseCropCanvas, poseCropCtx, video, proi, iw, ih);
+            kpts = await engine.infer_rgba(prgba, vw, vh, t0);
+          }
+        }
+        if (!running || myGen !== loopGen) return;
+
+        let vc = 0;
+        for (let i = 0; i < 17; i++) if (kpts[i * 3 + 2] >= 0.35) vc++;
+        lastValidCount = vc;
+        totalFrames++;
+
+        // When video is mirrored visually, keep metrics intuitive by mirroring kpts X before analysis
+        const effectiveKpts = new Float32Array(kpts);
+        const mirrored = chkMirror.checked && sourceKind === 'camera';
+        if (mirrored) {
+          for (let i = 0; i < 17; i++) {
+            effectiveKpts[i * 3] = 1.0 - effectiveKpts[i * 3];
+          }
+        }
+        lastKpts = effectiveKpts;
+
+        // Run KineLift-3D first so auto view-mode detection uses smoothed 3D shoulder yaw
+        let a3 = null;
+        if (lifter3d) {
+          const tl0 = performance.now();
+          const k3d = lifter3d.lift_2d(effectiveKpts, vw, vh, t0);
+          const liftMs = performance.now() - tl0;
+          lastKpts3d = k3d;
+          a3 = analyzePosture3D(k3d, effectiveKpts);
+          lastAnalysis3d = a3;
+          drawSkeleton3D(ctx3d, k3d, effectiveKpts, view3d.width, view3d.height, cam3d);
+          if (a3) {
+            if (Number.isFinite(a3.shoulderYawDeg)) {
+              const absY = Math.abs(a3.shoulderYawDeg);
+              emaAbsYaw = emaAbsYaw == null ? absY : (0.75 * emaAbsYaw + 0.25 * absY);
+            }
+            b3Head.textContent = a3.forwardHead3dDeg == null ? '-' : `${a3.forwardHead3dDeg.toFixed(1)}°`;
+            b3Yaw.textContent = a3.shoulderYawDeg == null ? '-' : `${a3.shoulderYawDeg.toFixed(1)}°`;
+            b3Trunk.textContent = a3.trunkLean3dDeg == null ? '-' : `${a3.trunkLean3dDeg.toFixed(1)}°`;
+            const kl = a3.leftKnee3dDeg == null ? '-' : `${Math.round(a3.leftKnee3dDeg)}°`;
+            const kr = a3.rightKnee3dDeg == null ? '-' : `${Math.round(a3.rightKnee3dDeg)}°`;
+            b3Knee.textContent = `${kl}/${kr}`;
+          }
+          if (frames % 10 === 0) {
+            lift3dBadge.textContent = `Lift3D: ${liftMs.toFixed(2)} ms`;
+          }
+        }
+
+        const detArg = emaAbsYaw != null ? { shoulderYawDeg: emaAbsYaw } : a3;
+        const viewRes = detectViewMode(detArg, effectiveKpts, vw, vh, viewMode);
+        viewMode = viewRes.mode;
+        updateViewLabel(viewMode, viewRes.yawDeg, viewRes.source);
+
+        const analysis = analyzePosture(effectiveKpts, vw, vh, viewMode);
+        lastAnalysis = analysis;
+        drawPostureOverlay(octx, effectiveKpts, overlay.width, overlay.height, viewMode, analysis);
+        renderAnalysisUi(analysis);
+
+        frames++;
+        const now = performance.now();
+        if (now - lastTick >= 500) {
+          const fps = (frames * 1000) / (now - lastTick);
+          const gpu = engine.has_timestamp_query() ? `${engine.last_gpu_ms().toFixed(1)} ms` : '-';
+          perfPill.textContent = `FPS: ${fps.toFixed(1)} | GPU: ${gpu}`;
+          frames = 0;
+          lastTick = now;
+        }
+      };
+
+      const schedule = () => {
+        if (!running || myGen !== loopGen) return;
+        if ('requestVideoFrameCallback' in video && sourceKind !== 'image') {
+          video.requestVideoFrameCallback(onFrame);
+        } else {
+          requestAnimationFrame(onFrame);
+        }
+      };
+
+      const onFrame = () => {
+        if (!running || myGen !== loopGen) return;
+        schedule();
+        if (inFlight) return;
+        inFlight = true;
+        processOneFrame().catch((err) => {
+          statusMsg.textContent = '推論エラー: ' + (err?.message || err);
+        }).finally(() => {
+          inFlight = false;
+        });
+      };
+
+      if (sourceKind === 'image') {
+        // Static image only needs a couple warm passes so RoI settles cleanly
+        for (let i = 0; i < 3; i++) {
+          await processOneFrame();
+        }
+        stageBadge.textContent = '静止画解析済み';
+        statusMsg.textContent = '静止画を解析しました。「Before / After 撮影」または「可視化レポート PNG 出力」が使えます。';
+        return;
+      }
+
+      schedule();
+    }
+
+    async function startCamera() {
+      try {
+        stopAll();
+        hideSnapPreview();
+        const deviceId = selCam.value;
+        const base = deviceId ? { deviceId: { exact: deviceId } } : {};
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { ...base, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } },
+            audio: false,
+          });
+        } catch {
+          stream = await navigator.mediaDevices.getUserMedia({ video: deviceId ? { deviceId: { exact: deviceId } } : true, audio: false });
+        }
+        const track = stream.getVideoTracks()[0];
+        await refreshCameras(track?.getSettings?.().deviceId || deviceId);
+        video.srcObject = stream;
+        sourceKind = 'camera';
+        syncMirrorClass();
+        await video.play();
+        stageBadge.textContent = 'ライブ解析中';
+        statusMsg.textContent = '全身または上半身が映る位置に立って、Before / After を撮影してください。';
+        await startInferenceLoop();
+      } catch (e) {
+        stopAll();
+        statusMsg.textContent = 'カメラ起動エラー: ' + (e?.message || e);
+      }
+    }
+
+    async function loadMediaFile(file) {
+      if (!file) return;
+      stopAll();
+      hideSnapPreview();
+      try {
+        if (file.type.startsWith('image/')) {
+          const url = URL.createObjectURL(file);
+          mediaUrl = url;
+          const img = new Image();
+          await new Promise((res, rej) => {
+            img.onload = res;
+            img.onerror = rej;
+            img.src = url;
+          });
+          const cap = document.createElement('canvas');
+          cap.width = img.naturalWidth;
+          cap.height = img.naturalHeight;
+          const cctx = cap.getContext('2d');
+          cctx.drawImage(img, 0, 0);
+          stream = cap.captureStream(15);
+          staticDrawTimer = setInterval(() => {
+            cctx.drawImage(img, 0, 0);
+          }, 250);
+          video.srcObject = stream;
+          sourceKind = 'image';
+          syncMirrorClass();
+          await video.play();
+          await startInferenceLoop();
+        } else if (file.type.startsWith('video/')) {
+          const url = URL.createObjectURL(file);
+          mediaUrl = url;
+          video.src = url;
+          sourceKind = 'video';
+          syncMirrorClass();
+          await video.play();
+          stageBadge.textContent = '動画解析中';
+          statusMsg.textContent = '動画を再生しながらリアルタイム姿勢解析中です。';
+          await startInferenceLoop();
+        }
+      } catch (e) {
+        statusMsg.textContent = 'ファイル読込エラー: ' + (e?.message || e);
+      }
+    }
+
+    async function startSyntheticDemo() {
+      stopAll();
+      hideSnapPreview();
+      const cap = document.createElement('canvas');
+      cap.width = 640;
+      cap.height = 480;
+      const ctx = cap.getContext('2d');
+      const draw = () => {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, 640, 480);
+        ctx.fillStyle = '#334155';
+        ctx.beginPath();
+        ctx.arc(320, 120, 38, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillRect(265, 165, 110, 150);
+        ctx.fillRect(275, 315, 36, 130);
+        ctx.fillRect(329, 315, 36, 130);
+      };
+      draw();
+      stream = cap.captureStream(30);
+      staticDrawTimer = setInterval(draw, 100);
+      video.srcObject = stream;
+      sourceKind = 'image';
+      syncMirrorClass();
+      await video.play();
+      await startInferenceLoop();
+    }
+
+    function runCountdown(seconds) {
+      return new Promise((resolve) => {
+        let left = seconds;
+        countdownEl.textContent = String(left);
+        countdownEl.style.display = 'flex';
+        const iv = setInterval(() => {
+          left--;
+          if (left <= 0) {
+            clearInterval(iv);
+            countdownEl.style.display = 'none';
+            resolve();
+          } else {
+            countdownEl.textContent = String(left);
+          }
+        }, 1000);
+      });
+    }
+
+    function composeAnnotatedSnapshot() {
+      const vw = video.videoWidth || 640;
+      const vh = video.videoHeight || 480;
+      const c = document.createElement('canvas');
+      c.width = vw;
+      c.height = vh;
+      const ctx = c.getContext('2d');
+      const mirrored = chkMirror.checked && sourceKind === 'camera';
+      if (mirrored) {
+        ctx.save();
+        ctx.translate(vw, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(video, 0, 0, vw, vh);
+        ctx.restore();
+      } else {
+        ctx.drawImage(video, 0, 0, vw, vh);
+      }
+      if (lastKpts && lastAnalysis) {
+        drawPostureOverlay(ctx, lastKpts, vw, vh, viewMode, lastAnalysis, { clear: false });
+      }
+      return c;
+    }
+
+    function updateComparisonUi() {
+      if (beforeSnap) {
+        imgBefore.src = beforeSnap.dataUrl;
+        imgBefore.style.display = 'block';
+        capBefore.textContent = `Before: ${beforeSnap.analysis.score}点 (${beforeSnap.analysis.grade})`;
+        slotBefore.classList.add('filled');
+      } else {
+        imgBefore.style.display = 'none';
+        capBefore.textContent = 'Before: 未撮影';
+        slotBefore.classList.remove('filled');
+      }
+      if (afterSnap) {
+        imgAfter.src = afterSnap.dataUrl;
+        imgAfter.style.display = 'block';
+        capAfter.textContent = `After: ${afterSnap.analysis.score}点 (${afterSnap.analysis.grade})`;
+        slotAfter.classList.add('filled');
+      } else {
+        imgAfter.style.display = 'none';
+        capAfter.textContent = 'After: 未撮影';
+        slotAfter.classList.remove('filled');
+      }
+
+      if (beforeSnap && afterSnap) {
+        const cmp = comparePostures(beforeSnap.analysis, afterSnap.analysis);
+        const sCls = cmp.scoreDelta >= 0 ? 'delta-good' : 'delta-bad';
+        const parts = [`総合スコア: <span class="${sCls}">${cmp.scoreDelta >= 0 ? '+' : ''}${cmp.scoreDelta}点</span>`];
+        if (cmp.shoulderTiltDelta != null) {
+          parts.push(`肩傾き変化: <span class="${cmp.shoulderTiltDelta <= 0 ? 'delta-good' : 'delta-bad'}">${cmp.shoulderTiltDelta > 0 ? '+' : ''}${cmp.shoulderTiltDelta.toFixed(1)}°</span>`);
+        }
+        if (cmp.pelvicTiltDelta != null) {
+          parts.push(`骨盤傾き変化: <span class="${cmp.pelvicTiltDelta <= 0 ? 'delta-good' : 'delta-bad'}">${cmp.pelvicTiltDelta > 0 ? '+' : ''}${cmp.pelvicTiltDelta.toFixed(1)}°</span>`);
+        }
+        if (cmp.forwardHeadDelta != null) {
+          parts.push(`頭部前傾変化: <span class="${cmp.forwardHeadDelta <= 0 ? 'delta-good' : 'delta-bad'}">${cmp.forwardHeadDelta > 0 ? '+' : ''}${cmp.forwardHeadDelta.toFixed(1)}°</span>`);
+        }
+        deltaSummary.innerHTML = parts.join('　|　');
+        deltaSummary.style.display = 'block';
+      } else {
+        deltaSummary.style.display = 'none';
+      }
+
+      btnExport.disabled = !(beforeSnap || afterSnap);
+    }
+
+    async function captureSnapshot(slot) {
+      if (video.readyState < 2 || !lastKpts) {
+        statusMsg.textContent = '先にカメラ開始または画像・動画の読み込みを行ってください。';
+        return null;
+      }
+      if (chkTimer.checked) {
+        await runCountdown(3);
+      }
+      const snapCanvas = composeAnnotatedSnapshot();
+      const analysis = analyzePosture(lastKpts, snapCanvas.width, snapCanvas.height, viewMode);
+      const snap = {
+        imageCanvas: snapCanvas,
+        dataUrl: snapCanvas.toDataURL('image/png'),
+        kpts: new Float32Array(lastKpts),
+        analysis,
+        analysis3d: lastAnalysis3d ? { ...lastAnalysis3d } : null,
+        capturedAt: new Date(),
+      };
+      if (slot === 'before') beforeSnap = snap;
+      else afterSnap = snap;
+      updateComparisonUi();
+      statusMsg.textContent = `${slot === 'before' ? 'Before' : 'After'} を撮影しました（スコア ${analysis.score}点 / ${analysis.grade}）。`;
+      return snap;
+    }
+
+    function hideSnapPreview() {
+      previewing = null;
+      snapPreview.style.display = 'none';
+      stageBadge.textContent = running ? 'ライブ解析中' : '待機中';
+    }
+
+    function toggleSnapPreview(slot) {
+      const snap = slot === 'before' ? beforeSnap : afterSnap;
+      if (!snap) return;
+      if (previewing === slot) {
+        hideSnapPreview();
+        return;
+      }
+      previewing = slot;
+      snapPreview.src = snap.dataUrl;
+      snapPreview.style.display = 'block';
+      stageBadge.textContent = `${slot === 'before' ? 'Before' : 'After'} プレビュー（再クリックでライブ復帰）`;
+    }
+
+    slotBefore.onclick = () => toggleSnapPreview('before');
+    slotAfter.onclick = () => toggleSnapPreview('after');
+    snapPreview.onclick = hideSnapPreview;
+
+    document.getElementById('btnCam').onclick = startCamera;
+    document.getElementById('btnStop').onclick = stopAll;
+    selCam.onchange = () => { if (sourceKind === 'camera' && running) startCamera(); };
+    document.getElementById('fileMedia').onchange = (ev) => {
+      const f = ev.target.files?.[0];
+      if (f) loadMediaFile(f);
+      ev.target.value = '';
+    };
+    document.getElementById('btnBefore').onclick = () => captureSnapshot('before');
+    document.getElementById('btnAfter').onclick = () => captureSnapshot('after');
+    document.getElementById('btnClearCmp').onclick = () => {
+      beforeSnap = null;
+      afterSnap = null;
+      hideSnapPreview();
+      updateComparisonUi();
+      statusMsg.textContent = '比較データをクリアしました。';
+    };
+
+    btnExport.onclick = () => {
+      if (!beforeSnap && !afterSnap) return;
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+      const dataUrl = renderReportPngDataUrl({
+        studioName: inpStudio.value.trim() || 'SkelLift Studio (SDK Demo)',
+        clientName: inpClient.value.trim(),
+        dateStr: now.toLocaleString('ja-JP'),
+        viewMode,
+        beforeSnap,
+        afterSnap,
+      });
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = `skellift_alignment_report_${stamp}.png`;
+      a.click();
+      statusMsg.textContent = `可視化レポート PNG を出力しました（${a.download}）。`;
+    };
+
+    renderAnalysisUi(null);
+    drawSkeleton3D(ctx3d, null, null, view3d.width, view3d.height, cam3d);
+    refreshCameras();
+    ensureEngine().catch((e) => {
+      modelBadge.textContent = 'モデル読込エラー';
+      statusMsg.textContent = '初期化エラー: ' + (e?.message || e);
+    });
+  </script>
+</body>
+</html>

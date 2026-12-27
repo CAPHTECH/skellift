@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SkelLift SDK Live Demo (@skellift/webgpu)</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #263244;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #2dd4bf;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 18px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      max-width: 1120px;
+      margin-inline: auto;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 20px; }
+    nav { display: flex; gap: 14px; font-size: 13px; flex-wrap: wrap; }
+    a { color: #38bdf8; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    button, select {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    button.primary { background: #0f766e; border-color: var(--accent); font-weight: 700; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 640px) 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 880px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    video, canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: fill;
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 7px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .row:last-child { border-bottom: none; }
+    .val { color: var(--accent); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; }
+    #status { margin-top: 10px; font-size: 12px; color: var(--muted); line-height: 1.5; white-space: pre-wrap; }
+    .disclaimer {
+      margin-top: 14px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>SkelLift SDK Live Demo <small style="font-size:12px;color:var(--muted);">@skellift/webgpu</small></h1>
+    <nav>
+      <a href="./index.html">製品ページ</a>
+      <a href="./studio.html">SkelLift Studio</a>
+      <a href="./bench.html">端末ベンチマーク</a>
+</nav>
+  </header>
+
+  <div class="controls">
+    <button id="btnCam" class="primary">カメラ開始</button>
+    <button id="btnSyn">合成映像開始</button>
+    <button id="btnStop" disabled>停止</button>
+    <label style="font-size:12px;color:var(--muted);">Filter:
+      <select id="selFilter">
+        <option value="snappy" selected>snappy</option>
+        <option value="balanced">balanced</option>
+        <option value="smooth">smooth</option>
+        <option value="off">off</option>
+      </select>
+    </label>
+    <label style="font-size:12px;color:var(--muted);">Video Mode:
+      <select id="selVideoMode">
+        <option value="auto" selected>auto</option>
+        <option value="zero-copy">zero-copy</option>
+        <option value="canvas-rgba">canvas-rgba</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="layout">
+    <div class="stage">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="overlay" width="640" height="480"></canvas>
+    </div>
+    <div class="panel">
+      <div class="row"><span>Pose Model</span><span id="mModel" class="val">-</span></div>
+      <div class="row"><span>Model Version</span><span id="mVer" class="val">-</span></div>
+      <div class="row"><span>Input Mode</span><span id="mMode" class="val">-</span></div>
+      <div class="row"><span>Effective FPS</span><span id="mFps" class="val">-</span></div>
+      <div class="row"><span>E2E Latency</span><span id="mE2e" class="val">-</span></div>
+      <div class="row"><span>GPU Compute</span><span id="mGpu" class="val">-</span></div>
+      <div class="row"><span>RoI [x0, y0, w, h]</span><span id="mRoi" class="val">-</span></div>
+      <div class="row"><span>3D Nose (x, y, z m)</span><span id="mNose3d" class="val">-</span></div>
+      <div class="row"><span>3D Hip Mid Z (m)</span><span id="mHip3d" class="val">-</span></div>
+      <div id="status">待機中。「カメラ開始」または「合成映像開始」を押してください。</div>
+    </div>
+  </div>
+
+  <p class="disclaimer">※ 開発者向け SDK 動作確認ページです。幾何キーポイント座標のみを推定するソフトウェアであり、医療用途ではありません。</p>
+
+  <script type="module">
+    import { createSkelLift, COCO_SKELETON_EDGES } from '../sdk/index.js';
+
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('overlay');
+    const ctx = canvas.getContext('2d');
+    const btnCam = document.getElementById('btnCam');
+    const btnSyn = document.getElementById('btnSyn');
+    const btnStop = document.getElementById('btnStop');
+    const selFilter = document.getElementById('selFilter');
+    const selVideoMode = document.getElementById('selVideoMode');
+    const statusEl = document.getElementById('status');
+
+    const mModel = document.getElementById('mModel');
+    const mVer = document.getElementById('mVer');
+    const mMode = document.getElementById('mMode');
+    const mFps = document.getElementById('mFps');
+    const mE2e = document.getElementById('mE2e');
+    const mGpu = document.getElementById('mGpu');
+    const mRoi = document.getElementById('mRoi');
+    const mNose3d = document.getElementById('mNose3d');
+    const mHip3d = document.getElementById('mHip3d');
+
+    let pipe = null;
+    let stream = null;
+    let running = false;
+    let sessionGen = 0;
+    let synTimer = null;
+    let synCanvas = null;
+    let loadedMode = null;
+    let loadedModelName = '-';
+    let frameTimes = [];
+
+    function log(msg) {
+      statusEl.textContent = msg;
+    }
+
+    async function findFirstAvailable(urls) {
+      for (const url of urls) {
+        try {
+          const r = await fetch(url, { method: 'HEAD' });
+          if (r.ok) return url;
+        } catch {
+          // ignore
+        }
+      }
+      return null;
+    }
+
+    async function ensurePipeline() {
+      const wantMode = selVideoMode.value;
+      if (pipe && loadedMode === wantMode) return pipe;
+      if (pipe) {
+        pipe.dispose();
+        pipe = null;
+      }
+
+      log('アセット確認・SDK 初期化中...');
+      const poseUrl = await findFirstAvailable([
+        './kineflow_v2_1_commercial.kfw',
+        './kineflow_v1_static.kfw',
+      ]);
+      if (!poseUrl) {
+        throw new Error('利用可能な公開・商用 .kfw モデルが見つかりません。');
+      }
+      const detUrl = await findFirstAvailable(['./kinedet_nano_v2_1.kdet', './kinedet_nano.kdet']);
+      const liftUrl = await findFirstAvailable(['./kinelift_3d.k3d']);
+
+      loadedModelName = poseUrl.replace('./', '');
+      pipe = await createSkelLift({
+        wasmModuleUrl: '../engine/pkg/skellift_webgpu.js',
+        poseModelUrl: poseUrl,
+        detectorModelUrl: detUrl || undefined,
+        lifter3dModelUrl: liftUrl || undefined,
+        filter: selFilter.value,
+        videoMode: wantMode,
+      });
+      loadedMode = wantMode;
+      mModel.textContent = loadedModelName;
+      mVer.textContent = `v${pipe.modelVersion} (${pipe.inputWidth}x${pipe.inputHeight})`;
+      mMode.textContent = pipe.resolvedVideoMode;
+      log(`初期化完了: ${loadedModelName} / det=${pipe.hasDetector} / 3d=${pipe.hasLifter3D}`);
+      return pipe;
+    }
+
+    function drawOverlay(res) {
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // RoI box [x0, y0, w, h]
+      const [rx, ry, rw, rh] = res.roi;
+      ctx.strokeStyle = 'rgba(45, 212, 191, 0.85)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(rx * w, ry * h, rw * w, rh * h);
+
+      // Skeleton edges
+      const kpts = res.keypoints2d;
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (const [a, b] of COCO_SKELETON_EDGES) {
+        const pa = kpts[a];
+        const pb = kpts[b];
+        if (pa.score < 0.25 || pb.score < 0.25) continue;
+        ctx.moveTo(pa.x * w, pa.y * h);
+        ctx.lineTo(pb.x * w, pb.y * h);
+      }
+      ctx.stroke();
+
+      // Keypoint dots
+      for (const p of kpts) {
+        if (p.score < 0.25) continue;
+        ctx.fillStyle = p.score > 0.6 ? '#2dd4bf' : '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(p.x * w, p.y * h, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function updateMetrics(res) {
+      const now = performance.now();
+      frameTimes.push(now);
+      while (frameTimes.length > 0 && now - frameTimes[0] > 1000) frameTimes.shift();
+      mFps.textContent = `${frameTimes.length.toFixed(1)} FPS`;
+      mE2e.textContent = `${res.e2eMs.toFixed(2)} ms`;
+      mGpu.textContent = res.gpuMs > 0 ? `${res.gpuMs.toFixed(2)} ms` : '-';
+      mMode.textContent = res.inputMode;
+      mRoi.textContent = res.roi.map((v) => v.toFixed(2)).join(', ');
+      if (res.keypoints3d) {
+        const nose = res.keypoints3d[0];
+        const lHip = res.keypoints3d[11];
+        const rHip = res.keypoints3d[12];
+        mNose3d.textContent = `${nose.x.toFixed(2)}, ${nose.y.toFixed(2)}, ${nose.z.toFixed(2)}`;
+        mHip3d.textContent = `${((lHip.z + rHip.z) * 0.5).toFixed(2)}`;
+      } else {
+        mNose3d.textContent = '-';
+        mHip3d.textContent = '-';
+      }
+    }
+
+    const stageEl = document.querySelector('.stage');
+
+    function syncStageAspect() {
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      if (vw > 0 && vh > 0 && stageEl) {
+        stageEl.style.aspectRatio = `${vw} / ${vh}`;
+        if (canvas.width !== vw || canvas.height !== vh) {
+          canvas.width = vw;
+          canvas.height = vh;
+        }
+      }
+    }
+
+    async function loop(myGen) {
+      if (!running || myGen !== sessionGen || !pipe) return;
+      if (video.readyState >= 2 && video.videoWidth > 0) {
+        syncStageAspect();
+        try {
+          const res = await pipe.estimate(video, performance.now());
+          if (!running || myGen !== sessionGen) return;
+          drawOverlay(res);
+          updateMetrics(res);
+        } catch (err) {
+          if (myGen !== sessionGen) return;
+          log(`推論エラー: ${err?.message || err}`);
+          stop();
+          return;
+        }
+      }
+      if (running && myGen === sessionGen) {
+        requestAnimationFrame(() => loop(myGen));
+      }
+    }
+
+    function startSyntheticStream() {
+      synCanvas = document.createElement('canvas');
+      synCanvas.width = 640;
+      synCanvas.height = 480;
+      const sctx = synCanvas.getContext('2d');
+      let t = 0;
+      const render = () => {
+        t += 0.04;
+        const cx = 320 + Math.sin(t) * 60;
+        const cy = 220 + Math.cos(t * 1.4) * 18;
+        sctx.fillStyle = '#0f172a';
+        sctx.fillRect(0, 0, 640, 480);
+        // Simple stick-figure silhouette for camera-free smoke testing
+        sctx.fillStyle = '#e2e8f0';
+        sctx.beginPath();
+        sctx.arc(cx, cy - 110, 30, 0, Math.PI * 2);
+        sctx.fill();
+        sctx.strokeStyle = '#e2e8f0';
+        sctx.lineWidth = 28;
+        sctx.lineCap = 'round';
+        sctx.beginPath();
+        sctx.moveTo(cx, cy - 75); sctx.lineTo(cx, cy + 55);
+        sctx.moveTo(cx - 58, cy - 55); sctx.lineTo(cx + 58, cy - 55);
+        sctx.moveTo(cx - 58, cy - 55); sctx.lineTo(cx - 75, cy + 40);
+        sctx.moveTo(cx + 58, cy - 55); sctx.lineTo(cx + 75, cy + 40);
+        sctx.moveTo(cx - 26, cy + 55); sctx.lineTo(cx - 38, cy + 175);
+        sctx.moveTo(cx + 26, cy + 55); sctx.lineTo(cx + 38, cy + 175);
+        sctx.stroke();
+      };
+      render();
+      synTimer = setInterval(render, 33);
+      return synCanvas.captureStream(30);
+    }
+
+    function stop() {
+      running = false;
+      sessionGen++;
+      if (synTimer) { clearInterval(synTimer); synTimer = null; }
+      if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
+      video.srcObject = null;
+      btnCam.disabled = false;
+      btnSyn.disabled = false;
+      btnStop.disabled = true;
+      frameTimes = [];
+    }
+
+    async function start(kind) {
+      stop();
+      const myGen = sessionGen;
+      btnCam.disabled = true;
+      btnSyn.disabled = true;
+      try {
+        await ensurePipeline();
+        if (myGen !== sessionGen) return;
+        pipe.reset();
+        const nextStream = kind === 'camera'
+          ? await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
+          : startSyntheticStream();
+        if (myGen !== sessionGen) {
+          nextStream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        stream = nextStream;
+        video.srcObject = stream;
+        await video.play();
+        if (myGen !== sessionGen) { stop(); return; }
+        syncStageAspect();
+        running = true;
+        btnStop.disabled = false;
+        log(`実行中 (${kind}) — ${loadedModelName} / ${pipe.resolvedVideoMode}`);
+        requestAnimationFrame(() => loop(myGen));
+      } catch (err) {
+        if (myGen !== sessionGen) return;
+        log(`起動エラー: ${err?.message || err}`);
+        stop();
+      }
+    }
+
+    btnCam.onclick = () => start('camera');
+    btnSyn.onclick = () => start('synthetic');
+    btnStop.onclick = stop;
+    selFilter.onchange = () => { if (pipe) pipe.setFilter(selFilter.value); };
+    selVideoMode.onchange = () => { if (running) start(synTimer ? 'synthetic' : 'camera'); };
+  </script>
+</body>
+</html>

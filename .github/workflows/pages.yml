@@ -1,0 +1,71 @@
+name: Deploy Demo to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Install wasm-bindgen-cli (matching Cargo.lock)
+        run: cargo install --locked wasm-bindgen-cli --version 0.2.126
+      - name: Build WebGPU WASM engine
+        run: cd engine && ./build.sh
+      - name: Assemble GitHub Pages artifact
+        run: |
+          rm -rf _site
+          mkdir -p _site/demo _site/sdk _site/engine
+          cp demo/*.html demo/posture_math.js _site/demo/
+          cp sdk/LICENSE sdk/package.json sdk/index.js sdk/index.d.ts _site/sdk/
+          cp -r engine/pkg _site/engine/pkg
+          cp LICENSE-NC.md EVALUATION-LICENSE.md THIRD_PARTY_NOTICES.md LICENSE-APACHE-2.0.txt _site/
+          cat > _site/index.html <<'HTML'
+          <!DOCTYPE html>
+          <meta charset="utf-8" />
+          <meta http-equiv="refresh" content="0; url=./demo/index.html" />
+          <link rel="canonical" href="./demo/index.html" />
+          <p>Redirecting to <a href="./demo/index.html">SkelLift Demo</a>...</p>
+          HTML
+      - name: Fetch pinned public preview weights from release v0.1.0-preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.1.0-preview --repo "${{ github.repository }}" \
+            --pattern "kinedet_nano.kdet" \
+            --pattern "kineflow_v1_static.kfw" \
+            --dir _site/demo
+          echo "dce4f247606aa16a7826c14ac02cade7e0fb7c6c315b81610dcea52a4e441790  _site/demo/kinedet_nano.kdet" | sha256sum -c -
+          echo "15b3308a01f293ee28d3fbb41828bca6974036c601acc77234861622914c1529  _site/demo/kineflow_v1_static.kfw" | sha256sum -c -
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

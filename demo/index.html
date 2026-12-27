@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SkelLift — Client-Side WebGPU 2D+3D Pose Estimation SDK</title>
+  <style>
+    :root {
+      --bg: #070c18;
+      --surface: #0f172a;
+      --surface-2: #162036;
+      --border: #23324d;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #2dd4bf;
+      --accent-2: #38bdf8;
+      --accent-dark: #0f766e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Hiragino Sans", sans-serif;
+      background: radial-gradient(circle at 20% 0%, #102542 0%, var(--bg) 52%);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+    nav {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 20px 0; border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .logo { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; color: #fff; }
+    .logo span { color: var(--accent); }
+    .nav-links { display: flex; gap: 20px; font-size: 14px; color: var(--muted); flex-wrap: wrap; }
+    .nav-links a { color: #cbd5e1; }
+    .hero { padding: 72px 0 48px; text-align: center; }
+    .badge {
+      display: inline-block; padding: 6px 14px; border-radius: 999px;
+      background: rgba(45,212,191,0.12); border: 1px solid rgba(45,212,191,0.35);
+      color: var(--accent); font-size: 12.5px; font-weight: 600; margin-bottom: 18px;
+    }
+    h1 {
+      font-size: clamp(34px, 5vw, 54px); line-height: 1.12; margin: 0 auto 18px;
+      max-width: 820px; letter-spacing: -0.03em;
+    }
+    .lead { font-size: 17px; color: var(--muted); max-width: 680px; margin: 0 auto 30px; }
+    .cta-row { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+    .btn {
+      display: inline-block; padding: 12px 22px; border-radius: 10px;
+      font-weight: 700; font-size: 14.5px; border: 1px solid var(--border);
+      color: #fff; background: var(--surface-2);
+    }
+    .btn.primary { background: var(--accent); color: #052e2b; border-color: var(--accent); }
+    .btn:hover { text-decoration: none; filter: brightness(1.06); }
+    section { padding: 48px 0; }
+    h2 { font-size: 26px; letter-spacing: -0.02em; margin: 0 0 10px; }
+    .sub { color: var(--muted); margin: 0 0 24px; font-size: 15px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 22px;
+    }
+    .card-cta {
+      display: inline-block; margin-top: 16px; padding: 9px 14px;
+      border-radius: 8px; font-size: 13px; font-weight: 700;
+      border: 1px solid var(--border); background: var(--surface-2); color: #fff;
+    }
+    .card-cta.primary { background: var(--accent); color: #052e2b; border-color: var(--accent); }
+    .card-cta:hover { text-decoration: none; filter: brightness(1.06); }
+    .inquiry-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px; margin-bottom: 14px;
+    }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .field select, .field input {
+      width: 100%; padding: 9px 11px; border-radius: 8px;
+      border: 1px solid var(--border); background: #040812; color: var(--text);
+      font-family: inherit; font-size: 13.5px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 17px; }
+    .card p { margin: 0; font-size: 14px; color: var(--muted); }
+    .table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    th { color: #cbd5e1; font-weight: 600; background: var(--surface-2); }
+    tr:last-child td { border-bottom: none; }
+    .num { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent); }
+    pre {
+      margin: 0; padding: 20px; border-radius: 14px; background: #040812;
+      border: 1px solid var(--border); overflow-x: auto; font-size: 13px; line-height: 1.55;
+      color: #e2e8f0;
+    }
+    .price { font-size: 32px; font-weight: 800; margin: 10px 0 4px; color: #fff; }
+    .price small { font-size: 14px; font-weight: 500; color: var(--muted); }
+    .card.featured { border-color: var(--accent); background: linear-gradient(180deg, rgba(45,212,191,0.09), var(--surface)); }
+    ul.feat { list-style: none; padding: 0; margin: 14px 0 0; font-size: 13.5px; color: #cbd5e1; }
+    ul.feat li { padding: 4px 0; }
+    ul.feat li::before { content: "✓ "; color: var(--accent); font-weight: 700; }
+    .note { font-size: 12.5px; color: var(--muted); margin-top: 14px; }
+    footer {
+      border-top: 1px solid var(--border); padding: 28px 0 44px;
+      margin-top: 32px; font-size: 12.5px; color: var(--muted);
+    }
+    .footer-grid { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: flex-start; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav>
+      <div class="logo">Skel<span>Lift</span></div>
+      <div class="nav-links">
+        <a href="#benchmarks">Benchmarks</a>
+        <a href="#quickstart">Quickstart</a>
+        <a href="#pricing">Pricing</a>
+        <a href="./studio.html">Live 2D+3D Demo</a>
+        <a href="./sdk_demo.html">SDK Demo</a>
+        <a href="./bench.html">Device Bench</a>
+</div>
+    </nav>
+
+    <header class="hero">
+      <div class="badge">Rust / WASM + WebGPU • Zero Video Upload • iOS Safari Verified</div>
+      <h1>Fast Client-Side 2D+3D Pose Estimation in the Browser</h1>
+      <p class="lead">
+        <strong>SkelLift</strong> (<code>@skellift/webgpu</code>) runs full-body 17-keypoint 2D detection, pose estimation, and 0.25&nbsp;ms 3D lifting directly on user devices using custom WGSL compute shaders and pure-Rust WASM. Fixed annual licensing — zero MAU tax.
+      </p>
+      <div class="cta-row">
+        <a class="btn primary" href="./studio.html">Open Live 2D Demo (v1)</a>
+        <a class="btn" href="./bench.html">Benchmark This Device</a>
+        <a class="btn" href="#pricing">View Annual Pricing</a>
+      </div>
+    </header>
+
+    <section id="features">
+      <div class="grid-3">
+        <div class="card">
+          <h3>Zero-Copy WebGPU &amp; Safari Fix</h3>
+          <p>Uses <code>importExternalTexture</code> on Chrome/Edge and automatically switches to a Safari/WebKit-safe <code>canvas-rgba</code> path on iPhone Safari (no black-frame or rotation bugs).</p>
+        </div>
+        <div class="card">
+          <h3>0.25 ms Procedural 3D Lifter</h3>
+          <p><code>KineLift-3D</code> (850&nbsp;KB FP16) lifts 2D keypoints to meter-scale 3D coordinates in WASM CPU. Trained 100% on original procedural forward kinematics — zero external mocap datasets.</p>
+        </div>
+        <div class="card">
+          <h3>Clean Engine vs. Model Split</h3>
+          <p>MIT-licensed TS/JS wrapper, PolyForm NC + 30-day eval rider for the engine and public lightweight weights, and subscriber-only commercial EULA for high-accuracy production weights.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="benchmarks">
+      <h2>Verified Real-Device Benchmarks</h2>
+      <p class="sub">Measured directly in real browsers with FP16 WebGPU compute shaders enabled (<code>shader-f16=true</code>). Run your own device in <a href="./bench.html">Device Bench</a>.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Device / Browser</th>
+              <th>Pipeline / Model</th>
+              <th>Avg E2E</th>
+              <th>Avg GPU</th>
+              <th>Throughput</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Mac Studio M4 Max (Chrome, 1280×720)</td>
+              <td>v2 architecture* (256×320, FP16) + KineDet-nano</td>
+              <td>5.55 ms (live loop)</td>
+              <td>4.43 ms</td>
+              <td class="num">160.4 FPS</td>
+            </tr>
+            <tr>
+              <td>iPhone Air (Safari WebGPU)</td>
+              <td>v2 architecture* (2D) + KineLift-3D** (3D)</td>
+              <td>16.3–18.1 ms</td>
+              <td>15.4 ms</td>
+              <td class="num">55.3–61.3 FPS est.</td>
+            </tr>
+            <tr>
+              <td>iPhone Air (Safari WebGPU)</td>
+              <td>v1 public preview (192×256, FP16)</td>
+              <td>4.33 ms</td>
+              <td>3.13 ms</td>
+              <td class="num">230.8 FPS</td>
+            </tr>
+            <tr>
+              <td>iPhone Air (Safari WebGPU)</td>
+              <td>KineDet-nano Detector (320×256, FP16)</td>
+              <td>9.74 ms</td>
+              <td>7.14 ms</td>
+              <td class="num">102.6 FPS</td>
+            </tr>
+            <tr>
+              <td>iPhone Air (Safari WASM CPU)</td>
+              <td>KineLift-3D** (850 KB, 30 tensors)</td>
+              <td>0.25 ms</td>
+              <td>—</td>
+              <td class="num">4,071.7 FPS</td>
+            </tr>
+            <tr>
+              <td>iPhone Air (Safari, 60s Continuous Soak)</td>
+              <td>v2 architecture* (256×320) + KineLift-3D** (3,383 frames, 0 crashes)</td>
+              <td>17.72 ms (p95 23.84 ms)</td>
+              <td>15.46 → 23.42 ms</td>
+              <td class="num">56.4 FPS avg (40.8 FPS floor)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">* Internal benchmark-only <code>v2</code> weights (not distributed). Commercial <code>v2.1</code> shares the identical architecture and is currently training with official <code>pycocotools</code> evaluation on COCO val2017. ** <code>KineLift-3D</code> is subscriber-only (not included in the public preview). Combined FPS values are computed from summed average synthetic-tensor inference latencies; live Mac camera loop reported 5.55 ms rolling average / 160.4 FPS window rate. In the 60-second uncapped iPhone Air Safari soak test (3,383 consecutive frames, zero device losses), 0–30s sustained 61.0–61.7 FPS and throttled 50–60s stayed at 40.8 FPS (above 30 FPS real-time).</p>
+    </section>
+
+    <section id="quickstart">
+      <h2>5-Line Quickstart (Public Preview — 2D)</h2>
+      <p class="sub">Zero runtime dependencies in the MIT-licensed <code>sdk/index.js</code> wrapper. Download public preview weights (<code>kineflow_v1_static.kfw</code>, <code>kinedet_nano.kdet</code>) from GitHub Releases.</p>
+      <pre><code>import { createSkelLift } from './sdk/index.js';
+
+const skel = await createSkelLift({
+  wasmModuleUrl: '/engine/pkg/skellift_webgpu.js',
+  poseModelUrl: '/demo/kineflow_v1_static.kfw',   // public lightweight 2D
+  detectorModelUrl: '/demo/kinedet_nano.kdet',      // public detector
+  filter: 'snappy', // automatic Safari canvas-rgba fallback built in
+});
+
+const { keypoints2d, gpuMs } = await skel.estimate(videoElement);
+// Subscriber-only 2D+3D: add lifter3dModelUrl: '/models/kinelift_3d.k3d' and v2.1 poseModelUrl.</code></pre>
+    </section>
+
+    <section id="pricing">
+      <h2>Simple Fixed-Annual Licensing (No MAU Tax)</h2>
+      <p class="sub">Planned pricing for commercial launch: self-serve USD checkout via Polar.sh (planned) for international teams; domestic Japanese corporate invoicing (planned) separately.</p>
+      <div class="grid-4">
+        <div class="card">
+          <h3>Noncommercial + Eval</h3>
+          <div class="price">$0</div>
+          <p>PolyForm NC 1.0.0 + 30-day internal non-production eval rider.</p>
+          <ul class="feat">
+            <li>MIT TS/JS wrapper &amp; types</li>
+            <li>WASM / WGSL engine</li>
+            <li>Public lightweight weights (2D)</li>
+            <li>Internal evaluation only; no production use at any time</li>
+          </ul>
+          <a class="card-cta" href="./sdk_demo.html">Try Live 2D Demo</a>
+        </div>
+        <div class="card featured">
+          <h3>Startup</h3>
+          <div class="price">$490<small> / year</small></div>
+          <p>Fixed annual fee for indie products and early-stage teams.</p>
+          <ul class="feat">
+            <li>1 commercial product</li>
+            <li>v2.1 + KineLift-3D weights</li>
+            <li>Unlimited end-user devices</li>
+            <li>1 year of updates (async email)</li>
+          </ul>
+          <a class="card-cta primary" href="#early-access">Request Early Access</a>
+        </div>
+        <div class="card">
+          <h3>Business</h3>
+          <div class="price">$1,900<small> / year</small></div>
+          <p>For multi-product companies embedding browser pose tracking.</p>
+          <ul class="feat">
+            <li>Unlimited company products</li>
+            <li>v2.1 + KineLift-3D weights</li>
+            <li>Signed download URLs</li>
+            <li>Priority async email + IP scope</li>
+          </ul>
+          <a class="card-cta" href="#early-access">Request Early Access</a>
+        </div>
+        <div class="card">
+          <h3>OEM / Redistribution</h3>
+          <div class="price">$6,000+<small> / year</small></div>
+          <p>Custom terms for platforms, SDK resellers, and white-label embeds.</p>
+          <ul class="feat">
+            <li>Third-party redistribution rights</li>
+            <li>Custom SLA &amp; order form</li>
+            <li>Direct invoice / PO supported</li>
+          </ul>
+          <a class="card-cta" href="#early-access">Request Early Access</a>
+        </div>
+      </div>
+      <p class="note">Reference initial pricing prior to public launch. All paid tiers are annual subscriptions (not perpetual buyouts). Public license files are in the repository root; the Commercial EULA is provided separately to subscribers.</p>
+    </section>
+
+    <section id="early-access">
+      <h2>Commercial Evaluation &amp; Early Access</h2>
+      <p class="sub">Currently in <strong>Public Noncommercial Preview</strong> (MIT SDK + PolyForm NC 1.0.0 engine). Commercial <code>v2.1 + KineLift-3D</code> licensing opens shortly after preview feedback and final COCO val2017 benchmarks.</p>
+      <div class="card">
+        <div class="inquiry-grid">
+          <div class="field">
+            <label for="inqTier">Target Tier</label>
+            <select id="inqTier">
+              <option value="Startup ($490/yr)">Startup ($490/yr)</option>
+              <option value="Business ($1,900/yr)">Business ($1,900/yr)</option>
+              <option value="OEM / Redistribution ($6,000+/yr)">OEM / Redistribution ($6,000+/yr)</option>
+              <option value="30-Day Evaluation Only">30-Day Internal Evaluation Only</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="inqUseCase">Primary Use Case</label>
+            <select id="inqUseCase">
+              <option value="Web Fitness / Sports Motion">Web Fitness / Sports Motion</option>
+              <option value="Creative / Avatar / VTuber">Creative / Avatar / VTuber</option>
+              <option value="Robotics / HCI / Research">Robotics / HCI / Research</option>
+              <option value="Other B2B Web Application">Other B2B Web Application</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="inqNote">Company / Target Browsers (Optional)</label>
+            <input id="inqNote" type="text" placeholder="e.g. Acme Inc., Chrome &amp; iOS Safari" />
+          </div>
+        </div>
+        <pre id="inqPreview" style="margin-bottom:14px;"></pre>
+        <div class="cta-row" style="justify-content:flex-start;">
+          <button id="btnCopyInq" class="btn primary" type="button" style="cursor:pointer;">Copy Inquiry Template</button>
+          <span class="note" style="margin:0;align-self:center;">Post in <a href="https://github.com/CAPHTECH/skellift/discussions">GitHub Discussions</a> when asking about commercial licensing or 30-day evaluation.</span>
+        </div>
+      </div>
+    </section>
+
+    <script>
+      (() => {
+        const tier = document.getElementById('inqTier');
+        const useCase = document.getElementById('inqUseCase');
+        const note = document.getElementById('inqNote');
+        const preview = document.getElementById('inqPreview');
+        const btn = document.getElementById('btnCopyInq');
+        function render() {
+          const extra = note.value.trim() || '(optional)';
+          preview.textContent = [
+            'Subject: SkelLift Early Access / Commercial Evaluation',
+            '',
+            `Tier: ${tier.value}`,
+            `Use Case: ${useCase.value}`,
+            `Company / Browsers: ${extra}`,
+            'Note: Requesting notification when v2.1 commercial licensing opens.',
+          ].join('\n');
+        }
+        [tier, useCase, note].forEach((el) => el.addEventListener('input', render));
+        btn.addEventListener('click', async () => {
+          let copied = false;
+          try {
+            await navigator.clipboard.writeText(preview.textContent);
+            copied = true;
+          } catch {
+            const ta = document.createElement('textarea');
+            ta.value = preview.textContent;
+            document.body.appendChild(ta);
+            ta.select();
+            copied = document.execCommand('copy');
+            ta.remove();
+          }
+          btn.textContent = copied ? 'Copied!' : 'Copy failed — select text manually';
+          setTimeout(() => { btn.textContent = 'Copy Inquiry Template'; }, 1500);
+        });
+        render();
+      })();
+    </script>
+
+    <footer>
+      <div class="footer-grid">
+        <div style="max-width:720px;">
+          <strong>Developer Software Notice:</strong> SkelLift is a B2B software component intended solely for business entities and adult developers (18+). It is not marketed to minors, does not provide standalone technical support services, and outputs geometric keypoint estimates only — <strong>not</strong> medical diagnosis, clinical assessment, treatment, or health advice.
+        </div>
+        <div>
+          <div>© 2026 CAPH TECH Inc. • PolyForm NC 1.0.0 • 30-Day Eval Rider • Third-Party Notices</div>
+</div>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>
