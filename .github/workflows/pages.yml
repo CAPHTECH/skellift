@@ -3,8 +3,6 @@ name: Deploy Demo to GitHub Pages
 on:
   push:
     branches: [main]
-  release:
-    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -32,7 +30,7 @@ jobs:
         run: |
           rm -rf _site
           mkdir -p _site/demo _site/sdk _site/engine
-          cp demo/*.html demo/posture_math.js _site/demo/
+          cp demo/*.html demo/*.js _site/demo/
           cp sdk/LICENSE sdk/package.json sdk/index.js sdk/index.d.ts _site/sdk/
           cp -r engine/pkg _site/engine/pkg
           cp LICENSE-NC.md EVALUATION-LICENSE.md THIRD_PARTY_NOTICES.md LICENSE-APACHE-2.0.txt _site/

@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>AURA FLOW — SkelLift Interactive Particle Art &amp; Spatial Synth</title>
+  <style>
+    :root { --bg: #03060f; --border: rgba(148, 163, 184, 0.22); --accent: #2dd4bf; --text: #f1f5f9; --muted: #94a3b8; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Inter", "Hiragino Sans", sans-serif; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 18px; border-bottom: 1px solid var(--border); background: rgba(3, 6, 15, 0.94); }
+    .brand { font-weight: 800; font-size: 16px; }
+    .brand span { color: var(--accent); }
+    nav { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12.5px; }
+    nav a { color: #cbd5e1; text-decoration: none; }
+    nav a:hover, nav a.active { color: var(--accent); }
+    .stage-wrap { position: relative; width: 100%; max-width: 1280px; height: min(74vh, 720px); min-height: 400px; margin: 12px auto; border-radius: 16px; overflow: hidden; border: 1px solid rgba(45,212,191,0.3); background: #02040a; }
+    video, canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    video { transform: scaleX(-1); opacity: 0; transition: opacity 0.3s ease; }
+    .badge { position: absolute; top: 12px; right: 14px; background: rgba(3,6,15,0.72); border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-variant-numeric: tabular-nums; backdrop-filter: blur(8px); }
+    .controls { max-width: 1280px; margin: 0 auto 8px; padding: 0 12px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+    button, select { background: #0f172a; color: var(--text); border: 1px solid #334155; border-radius: 10px; padding: 9px 14px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; }
+    button.primary { background: linear-gradient(135deg, #0d9488, #4f46e5); border-color: rgba(255,255,255,0.25); }
+    #status { font-size: 12px; color: var(--muted); text-align: center; margin-bottom: 8px; padding: 0 12px; }
+    footer { text-align: center; font-size: 11px; color: #64748b; padding: 4px 12px 18px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Skel<span>Lift</span> // AURA FLOW</div>
+    <nav>
+      <a href="./index.html">Overview</a>
+      <a href="./neon_slash.html">NEON SLASH</a>
+      <a href="./aura_flow.html" class="active">AURA FLOW</a>
+      <a href="./rep_studio.html">REP STUDIO</a>
+      <a href="./privacy_avatar.html">PRIVACY AVATAR</a>
+      <a href="./studio.html">Studio</a>
+      <a href="./bench.html">Bench</a>
+    </nav>
+  </header>
+
+  <div class="stage-wrap" id="stageWrap">
+    <video id="video" autoplay playsinline muted></video>
+    <canvas id="art"></canvas>
+    <div id="perf" class="badge">FPS: -</div>
+  </div>
+
+  <div class="controls">
+    <button id="btnCam" class="primary">Start Camera</button>
+    <button id="btnDemo">Play Demo Motion</button>
+    <button id="btnStop">Stop</button>
+    <select id="selPalette">
+      <option value="aurora" selected>Palette: Aurora</option>
+      <option value="solar">Palette: Solar</option>
+      <option value="biolum">Palette: Biolum</option>
+      <option value="sakura">Palette: Sakura</option>
+    </select>
+    <button id="btnBg">Camera Video: OFF</button>
+    <button id="btnMute">Spatial Synth: ON</button>
+  </div>
+  <div id="status">Idle — move your hands to sculpt 1,000 luminous particles and trigger pentatonic synth chimes.</div>
+  <footer>Interactive WebGPU art showcase. All inference runs locally — no video is uploaded.</footer>
+
+  <script type="module">
+    import { createShowcaseController, createSynthAudio, COCO_SKELETON_EDGES } from './showcase_common.js';
+
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('art');
+    const ctx = canvas.getContext('2d');
+    const stageWrap = document.getElementById('stageWrap');
+    const perfEl = document.getElementById('perf');
+    const statusEl = document.getElementById('status');
+    const selPalette = document.getElementById('selPalette');
+    const btnBg = document.getElementById('btnBg');
+    const btnMute = document.getElementById('btnMute');
+
+    const PALETTES = {
+      aurora: ['#2dd4bf', '#38bdf8', '#818cf8', '#c084fc'],
+      solar: ['#fde047', '#fb923c', '#f43f5e', '#f59e0b'],
+      biolum: ['#67e8f9', '#22d3ee', '#34d399', '#a7f3d0'],
+      sakura: ['#fbcfe8', '#f472b6', '#c084fc', '#fde68a'],
+    };
+
+    const audio = createSynthAudio();
+    let paletteKey = 'aurora';
+    let showVideo = false;
+    let lastKpts = null;
+    let prevWrists = { L: null, R: null };
+
+    const COUNT = 1000;
+    const parts = Array.from({ length: COUNT }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      vx: (Math.random() - 0.5) * 0.002,
+      vy: (Math.random() - 0.5) * 0.002,
+      ci: Math.floor(Math.random() * 4),
+      sz: 1.4 + Math.random() * 2.8,
+      life: Math.random(),
+    }));
+
+    function resize() {
+      const rect = stageWrap.getBoundingClientRect();
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.max(320, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(240, Math.floor(rect.height * dpr));
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function spawnNear(x, y, vx, vy, amount = 10) {
+      for (let k = 0; k < amount; k++) {
+        const p = parts[(Math.random() * COUNT) | 0];
+        p.x = x + (Math.random() - 0.5) * 0.03;
+        p.y = y + (Math.random() - 0.5) * 0.03;
+        p.vx = vx * 0.45 + (Math.random() - 0.5) * 0.008;
+        p.vy = vy * 0.45 + (Math.random() - 0.5) * 0.008;
+        p.life = 1;
+      }
+    }
+
+    let lastMs = performance.now();
+    function render(now) {
+      const dt = Math.min(0.05, (now - lastMs) * 0.001);
+      lastMs = now;
+      const w = canvas.width;
+      const h = canvas.height;
+      const t = now * 0.001;
+      const cols = PALETTES[paletteKey];
+
+      // Subtle fade for luminous persistence trails
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = showVideo ? 'rgba(3, 6, 15, 0.24)' : 'rgba(3, 6, 15, 0.14)';
+      ctx.fillRect(0, 0, w, h);
+
+      const attractors = [];
+      if (lastKpts) {
+        const lWr = lastKpts[9], rWr = lastKpts[10];
+        for (const [key, pt] of [['L', lWr], ['R', rWr]]) {
+          if (pt && pt.score >= 0.25) {
+            const prev = prevWrists[key];
+            const vx = prev ? (pt.x - prev.x) : 0;
+            const vy = prev ? (pt.y - prev.y) : 0;
+            const vel = Math.hypot(vx, vy);
+            prevWrists[key] = { x: pt.x, y: pt.y };
+            attractors.push({ x: pt.x, y: pt.y, vx, vy, strength: 1.5 });
+            if (vel > 0.004) spawnNear(pt.x, pt.y, vx, vy, Math.min(26, Math.ceil(vel * 320)));
+            const spread = (lWr?.score >= 0.25 && rWr?.score >= 0.25) ? Math.hypot(rWr.x - lWr.x, rWr.y - lWr.y) : 0.2;
+            audio.playAuraNote(pt.y, spread, vel);
+          }
+        }
+        for (const idx of [0, 5, 6, 7, 8]) {
+          const p = lastKpts[idx];
+          if (p && p.score >= 0.25) attractors.push({ x: p.x, y: p.y, vx: 0, vy: 0, strength: 0.45 });
+        }
+      } else {
+        attractors.push({ x: 0.5 + Math.cos(t * 0.7) * 0.24, y: 0.5 + Math.sin(t * 1.1) * 0.2, vx: 0, vy: 0, strength: 0.9 });
+      }
+
+      // Draw luminous particles
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < COUNT; i++) {
+        const p = parts[i];
+        // Smooth trigonometric swirl field
+        const ang = Math.sin(p.x * 6.5 + t * 0.7) + Math.cos(p.y * 6.5 - t * 0.6);
+        p.vx += Math.cos(ang * 2.1) * 0.00028;
+        p.vy += Math.sin(ang * 2.1) * 0.00028;
+        for (const a of attractors) {
+          const dx = a.x - p.x;
+          const dy = a.y - p.y;
+          const d2 = dx * dx + dy * dy + 0.006;
+          if (d2 < 0.14) {
+            const f = (0.00018 * a.strength) / d2;
+            p.vx += dx * f + a.vx * 0.03;
+            p.vy += dy * f + a.vy * 0.03;
+          }
+        }
+        p.vx *= Math.pow(0.28, dt);
+        p.vy *= Math.pow(0.28, dt);
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life = Math.max(0.25, p.life - dt * 0.15);
+
+        if (p.x < 0) p.x += 1; else if (p.x > 1) p.x -= 1;
+        if (p.y < 0) p.y += 1; else if (p.y > 1) p.y -= 1;
+
+        ctx.globalAlpha = 0.22 + p.life * 0.65;
+        ctx.fillStyle = cols[p.ci];
+        ctx.beginPath();
+        ctx.arc(p.x * w, p.y * h, p.sz * (w / 900 + 0.5), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Constellation skeleton overlay
+      if (lastKpts) {
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = cols[0];
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        for (const [a, b] of COCO_SKELETON_EDGES) {
+          const pa = lastKpts[a], pb = lastKpts[b];
+          if (pa.score < 0.25 || pb.score < 0.25) continue;
+          ctx.moveTo(pa.x * w, pa.y * h);
+          ctx.lineTo(pb.x * w, pb.y * h);
+        }
+        ctx.stroke();
+        for (let i = 0; i < 17; i++) {
+          const pt = lastKpts[i];
+          if (pt.score < 0.25) continue;
+          ctx.fillStyle = '#ffffff';
+          ctx.globalAlpha = 0.85;
+          ctx.beginPath();
+          ctx.arc(pt.x * w, pt.y * h, i === 9 || i === 10 ? 7 : 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(render);
+    }
+
+    const ctrl = createShowcaseController({
+      videoEl: video,
+      filter: 'smooth',
+      onFrame(f) {
+        lastKpts = f.keypoints;
+        perfEl.textContent = f.gpuMs > 0 ? `${f.fps} FPS | ${f.gpuMs.toFixed(1)} ms GPU` : `${f.fps} FPS`;
+      },
+      onStatus(msg) { statusEl.textContent = msg; },
+    });
+
+    document.getElementById('btnCam').onclick = () => { audio.unlock(); ctrl.startCamera(); };
+    document.getElementById('btnDemo').onclick = () => { audio.unlock(); ctrl.startDemo(); };
+    document.getElementById('btnStop').onclick = () => { ctrl.stop(); lastKpts = null; prevWrists = { L: null, R: null }; };
+    selPalette.onchange = () => { paletteKey = selPalette.value; };
+    btnBg.onclick = () => {
+      showVideo = !showVideo;
+      video.style.opacity = showVideo ? '0.35' : '0';
+      btnBg.textContent = showVideo ? 'Camera Video: ON' : 'Camera Video: OFF';
+    };
+    btnMute.onclick = () => {
+      const next = !audio.isMuted();
+      audio.setMuted(next);
+      btnMute.textContent = next ? 'Spatial Synth: OFF' : 'Spatial Synth: ON';
+    };
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>

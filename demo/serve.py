@@ -129,6 +129,10 @@ def main() -> None:
     base = f"{scheme}://{display_host}:{args.port}/demo"
     print(f"Serving at {base}/ (allow-listed paths only)")
     print(f"  Landing Page:   {base}/index.html")
+    print(f"  NEON SLASH:     {base}/neon_slash.html")
+    print(f"  AURA FLOW:      {base}/aura_flow.html")
+    print(f"  REP STUDIO:     {base}/rep_studio.html")
+    print(f"  PRIVACY AVATAR: {base}/privacy_avatar.html")
     print(f"  SDK Demo:       {base}/sdk_demo.html")
     print(f"  Device Bench:   {base}/bench.html")
     print(f"  SkelLift Studio: {base}/studio.html")

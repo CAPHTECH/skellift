@@ -112,10 +112,11 @@
     <nav>
       <div class="logo">Skel<span>Lift</span></div>
       <div class="nav-links">
+        <a href="#showcases">Showcases</a>
         <a href="#benchmarks">Benchmarks</a>
         <a href="#quickstart">Quickstart</a>
         <a href="#pricing">Pricing</a>
-        <a href="./studio.html">Live 2D+3D Demo</a>
+        <a href="./studio.html">Live 2D Demo</a>
         <a href="./sdk_demo.html">SDK Demo</a>
         <a href="./bench.html">Device Bench</a>
 </div>
@@ -128,11 +129,42 @@
         <strong>SkelLift</strong> (<code>@skellift/webgpu</code>) runs full-body 17-keypoint 2D detection, pose estimation, and 0.25&nbsp;ms 3D lifting directly on user devices using custom WGSL compute shaders and pure-Rust WASM. Fixed annual licensing — zero MAU tax.
       </p>
       <div class="cta-row">
-        <a class="btn primary" href="./studio.html">Open Live 2D Demo (v1)</a>
+        <a class="btn primary" href="#showcases">Try Interactive Showcases</a>
         <a class="btn" href="./bench.html">Benchmark This Device</a>
         <a class="btn" href="#pricing">View Annual Pricing</a>
       </div>
     </header>
+
+    <section id="showcases">
+      <h2>Interactive WebGPU Showcases</h2>
+      <p class="sub">Zero external assets, zero video upload. Every demo supports both live camera (Chrome &amp; iOS Safari WebGPU) and camera-free Demo Motion mode.</p>
+      <div class="grid-4">
+        <div class="card" style="border-color:rgba(34,211,238,0.45);background:linear-gradient(180deg,rgba(34,211,238,0.08),var(--surface));">
+          <div style="font-size:11px;font-weight:800;letter-spacing:0.1em;color:#22d3ee;margin-bottom:6px;">GAME</div>
+          <h3>NEON SLASH</h3>
+          <p>60-second synthwave arcade game: slash glowing orbs with dual plasma wrist blades and dodge lasers. Works seated.</p>
+          <a class="card-cta primary" href="./neon_slash.html">Launch Game</a>
+        </div>
+        <div class="card" style="border-color:rgba(129,140,248,0.45);background:linear-gradient(180deg,rgba(129,140,248,0.08),var(--surface));">
+          <div style="font-size:11px;font-weight:800;letter-spacing:0.1em;color:#a78bfa;margin-bottom:6px;">ART &amp; AUDIO</div>
+          <h3>AURA FLOW</h3>
+          <p>Sculpt 1,000 luminous additive particles and trigger spatial pentatonic synth chimes driven by body motion.</p>
+          <a class="card-cta" href="./aura_flow.html">Open Canvas</a>
+        </div>
+        <div class="card" style="border-color:rgba(45,212,191,0.45);background:linear-gradient(180deg,rgba(45,212,191,0.08),var(--surface));">
+          <div style="font-size:11px;font-weight:800;letter-spacing:0.1em;color:#2dd4bf;margin-bottom:6px;">FITNESS B2B</div>
+          <h3>REP STUDIO</h3>
+          <p>Sports-tech HUD with joint-angle arcs, rep counter, ROM sparkline, live tempo, and one-click CSV export.</p>
+          <a class="card-cta" href="./rep_studio.html">Open HUD</a>
+        </div>
+        <div class="card" style="border-color:rgba(56,189,248,0.45);background:linear-gradient(180deg,rgba(56,189,248,0.08),var(--surface));">
+          <div style="font-size:11px;font-weight:800;letter-spacing:0.1em;color:#38bdf8;margin-bottom:6px;">PRIVACY B2B</div>
+          <h3>PRIVACY AVATAR</h3>
+          <p>Zero-video hologram avatar driven by 204 B/frame keypoints — built for privacy-first calls, creators, and edtech.</p>
+          <a class="card-cta" href="./privacy_avatar.html">Open Avatar</a>
+        </div>
+      </div>
+    </section>
 
     <section id="features">
       <div class="grid-3">

@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>REP STUDIO — SkelLift Motion &amp; Rep Counter HUD</title>
+  <style>
+    :root { --bg: #070d19; --surface: #0f172a; --surface-2: #17233a; --border: #25344f; --accent: #2dd4bf; --blue: #38bdf8; --text: #f1f5f9; --muted: #94a3b8; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Inter", "Hiragino Sans", sans-serif; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 20px; border-bottom: 1px solid var(--border); background: #09101f; }
+    .brand { font-weight: 800; font-size: 16px; }
+    .brand span { color: var(--accent); }
+    nav { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12.5px; }
+    nav a { color: #cbd5e1; text-decoration: none; }
+    nav a:hover, nav a.active { color: var(--accent); }
+    .main { max-width: 1280px; margin: 16px auto; padding: 0 16px; display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr); gap: 16px; align-items: start; }
+    @media (max-width: 900px) { .main { grid-template-columns: 1fr; } }
+    .stage { position: relative; width: 100%; aspect-ratio: 16 / 10; background: #030712; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+    video, canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    video { transform: scaleX(-1); opacity: 0.78; }
+    .panel { display: flex; flex-direction: column; gap: 12px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+    .ring-wrap { display: flex; align-items: center; gap: 18px; }
+    .ring { width: 124px; height: 124px; position: relative; flex-shrink: 0; }
+    .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+    .ring-num { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .ring-count { font-size: 38px; font-weight: 800; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; }
+    .ring-lbl { font-size: 10px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; margin-top: 2px; }
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: 1; }
+    .stat { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+    .stat-l { font-size: 11px; color: var(--muted); }
+    .stat-v { font-size: 20px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .rom-bar { height: 12px; background: #040812; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); margin-top: 8px; }
+    .rom-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--blue), var(--accent)); transition: width 0.08s linear; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    button, select { background: var(--surface-2); color: var(--text); border: 1px solid #334155; border-radius: 9px; padding: 9px 13px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; }
+    button.primary { background: #0f766e; border-color: var(--accent); }
+    #spark { width: 100%; height: 90px; display: block; background: #040812; border-radius: 10px; border: 1px solid var(--border); }
+    #status { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    footer { text-align: center; font-size: 11px; color: #64748b; padding: 14px 16px 24px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Skel<span>Lift</span> // REP STUDIO</div>
+    <nav>
+      <a href="./index.html">Overview</a>
+      <a href="./neon_slash.html">NEON SLASH</a>
+      <a href="./aura_flow.html">AURA FLOW</a>
+      <a href="./rep_studio.html" class="active">REP STUDIO</a>
+      <a href="./privacy_avatar.html">PRIVACY AVATAR</a>
+      <a href="./studio.html">Studio</a>
+      <a href="./bench.html">Bench</a>
+    </nav>
+  </header>
+
+  <main class="main">
+    <div>
+      <div class="controls">
+        <button id="btnCam" class="primary">Start Camera</button>
+        <button id="btnDemo">Play Demo Motion</button>
+        <button id="btnStop">Stop</button>
+        <select id="selEx">
+          <option value="arm_raise" selected>Exercise: Arm Raise (Seated OK)</option>
+          <option value="squat">Exercise: Squat (Full Body)</option>
+          <option value="jumping_jack">Exercise: Jumping Jack (Full Body)</option>
+        </select>
+        <button id="btnReset">Reset</button>
+        <button id="btnCsv">Export CSV</button>
+      </div>
+      <div class="stage">
+        <video id="video" autoplay playsinline muted></video>
+        <canvas id="hud" width="960" height="600"></canvas>
+      </div>
+      <div id="status">Idle — tracks rep counts, range of motion, and tempo locally via WebGPU.</div>
+    </div>
+
+    <aside class="panel">
+      <div class="card">
+        <div class="ring-wrap">
+          <div class="ring">
+            <svg viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="52" stroke="#1e293b" stroke-width="11" fill="none" />
+              <circle id="ringArc" cx="60" cy="60" r="52" stroke="#2dd4bf" stroke-width="11" stroke-linecap="round" fill="none" stroke-dasharray="326.7" stroke-dashoffset="326.7" />
+            </svg>
+            <div class="ring-num">
+              <div id="mCount" class="ring-count">0</div>
+              <div class="ring-lbl">REPS</div>
+            </div>
+          </div>
+          <div class="stat-grid">
+            <div class="stat"><div class="stat-l">Phase</div><div id="mPhase" class="stat-v">-</div></div>
+            <div class="stat"><div class="stat-l">Tempo</div><div id="mRpm" class="stat-v">0.0 /m</div></div>
+            <div class="stat"><div class="stat-l">Joint Angle</div><div id="mDeg" class="stat-v">-</div></div>
+            <div class="stat"><div class="stat-l">FPS / GPU</div><div id="mPerf" class="stat-v" style="font-size:15px;">-</div></div>
+          </div>
+        </div>
+        <div style="margin-top:14px;display:flex;justify-content:space-between;font-size:12px;color:var(--muted);">
+          <span>Range of Motion (Progress)</span>
+          <span id="mPct">0%</span>
+        </div>
+        <div class="rom-bar"><div id="romFill" class="rom-fill"></div></div>
+      </div>
+
+      <div class="card">
+        <div style="font-size:13px;font-weight:700;margin-bottom:8px;">Session History (ROM Degrees per Rep)</div>
+        <canvas id="spark" width="420" height="90"></canvas>
+      </div>
+
+      <div class="card" style="font-size:12.5px;color:var(--muted);line-height:1.6;">
+        <strong style="color:var(--text);">B2B Use Case Preview</strong><br />
+        Reference HUD component for fitness and sports-motion web apps. All inference runs locally via WebGPU with zero video upload.
+      </div>
+    </aside>
+  </main>
+
+  <footer>Developer UI showcase. Outputs geometric joint angles only — not a medical device and not medical advice.</footer>
+
+  <script type="module">
+    import { createShowcaseController, createRepCounter, createSynthAudio, COCO_SKELETON_EDGES } from './showcase_common.js';
+
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('hud');
+    const ctx = canvas.getContext('2d');
+    const spark = document.getElementById('spark');
+    const sctx = spark.getContext('2d');
+    const statusEl = document.getElementById('status');
+    const ringArc = document.getElementById('ringArc');
+    const mCount = document.getElementById('mCount');
+    const mPhase = document.getElementById('mPhase');
+    const mRpm = document.getElementById('mRpm');
+    const mDeg = document.getElementById('mDeg');
+    const mPerf = document.getElementById('mPerf');
+    const mPct = document.getElementById('mPct');
+    const romFill = document.getElementById('romFill');
+    const selEx = document.getElementById('selEx');
+
+    const CIRC = 2 * Math.PI * 52;
+    const counter = createRepCounter('arm_raise');
+    const audio = createSynthAudio();
+    let lastHistory = [];
+
+    function drawSpark(history) {
+      const w = spark.width, h = spark.height;
+      sctx.clearRect(0, 0, w, h);
+      sctx.strokeStyle = '#1e293b';
+      sctx.lineWidth = 1;
+      sctx.beginPath();
+      sctx.moveTo(0, h * 0.5); sctx.lineTo(w, h * 0.5);
+      sctx.stroke();
+      if (!history.length) return;
+      const bw = Math.max(6, (w - 20) / Math.max(12, history.length) - 4);
+      history.forEach((item, idx) => {
+        const norm = Math.max(0.1, Math.min(1, item.rom / 130));
+        const bh = norm * (h - 18);
+        const x = 10 + idx * (bw + 4);
+        const y = h - 8 - bh;
+        sctx.fillStyle = item.peak >= 0.72 ? '#2dd4bf' : '#38bdf8';
+        sctx.fillRect(x, y, bw, bh);
+      });
+    }
+
+    function drawArc(a, b, c, color) {
+      if (!a || !b || !c || a.score < 0.25 || b.score < 0.25 || c.score < 0.25) return;
+      const w = canvas.width, h = canvas.height;
+      const bx = b.x * w, by = b.y * h;
+      const ang1 = Math.atan2(a.y * h - by, a.x * w - bx);
+      const ang2 = Math.atan2(c.y * h - by, c.x * w - bx);
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(bx, by, 28, ang1, ang2, false);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function renderFrame(f) {
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      if (!f.hasVideo) {
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, '#091426');
+        grad.addColorStop(1, '#030712');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      const k = f.keypoints;
+      const rep = counter.update(k, performance.now());
+      if (rep.repCompleted) audio.playRepComplete();
+      lastHistory = rep.history;
+
+      // Skeleton HUD
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      for (const [a, b] of COCO_SKELETON_EDGES) {
+        const pa = k[a], pb = k[b];
+        if (pa.score < 0.25 || pb.score < 0.25) continue;
+        ctx.moveTo(pa.x * w, pa.y * h);
+        ctx.lineTo(pb.x * w, pb.y * h);
+      }
+      ctx.stroke();
+
+      if (rep.mode === 'arm_raise') {
+        drawArc(k[11], k[5], k[9], '#2dd4bf');
+        drawArc(k[12], k[6], k[10], '#2dd4bf');
+      } else if (rep.mode === 'squat') {
+        drawArc(k[11], k[13], k[15], '#2dd4bf');
+        drawArc(k[12], k[14], k[16], '#2dd4bf');
+      }
+
+      for (const p of k) {
+        if (p.score < 0.25) continue;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(p.x * w, p.y * h, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // HUD numbers
+      mCount.textContent = String(rep.count);
+      mPhase.textContent = rep.phase.toUpperCase();
+      mRpm.textContent = `${rep.rpm.toFixed(1)} /m`;
+      mDeg.textContent = rep.metricDeg != null ? `${rep.metricDeg.toFixed(0)}°` : '-';
+      mPerf.textContent = f.gpuMs > 0 ? `${f.fps} / ${f.gpuMs.toFixed(1)}ms` : `${f.fps} FPS`;
+      const pct = Math.round(rep.progress * 100);
+      mPct.textContent = `${pct}%`;
+      romFill.style.width = `${pct}%`;
+      ringArc.style.strokeDashoffset = String(CIRC * (1 - rep.progress));
+      drawSpark(rep.history);
+    }
+
+    const ctrl = createShowcaseController({
+      videoEl: video,
+      filter: 'balanced',
+      onFrame: renderFrame,
+      onStatus(msg) { statusEl.textContent = msg; },
+    });
+
+    document.getElementById('btnCam').onclick = () => { audio.unlock(); ctrl.startCamera(); };
+    document.getElementById('btnDemo').onclick = () => { audio.unlock(); ctrl.startDemo(); };
+    document.getElementById('btnStop').onclick = () => { ctrl.stop(); };
+    selEx.onchange = () => { counter.reset(selEx.value); drawSpark([]); };
+    document.getElementById('btnReset').onclick = () => { counter.reset(selEx.value); drawSpark([]); mCount.textContent = '0'; mPct.textContent = '0%'; romFill.style.width = '0%'; ringArc.style.strokeDashoffset = String(CIRC); };
+    document.getElementById('btnCsv').onclick = () => {
+      const lines = ['rep,timestamp_ms,rom_deg,peak_progress'];
+      lastHistory.forEach((h, i) => lines.push(`${i + 1},${Math.round(h.t)},${h.rom.toFixed(1)},${h.peak.toFixed(3)}`));
+      const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `skellift_rep_session_${selEx.value}.csv`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+  </script>
+</body>
+</html>
