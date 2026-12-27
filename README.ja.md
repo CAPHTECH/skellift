@@ -15,6 +15,7 @@ Copyright (c) 2026 **CAPH TECH Inc.**
 
 | ショーケース | カテゴリ | 内容 | デモ |
 | --- | --- | --- | --- |
+| **WYVERN HUNT 3D** | Procedural PBR 3D | 完全プログラム記述の 3D 飛竜＆竜鱗鎧（Voronoi 竜鱗・鍛造鋼・3×3 PCF 影・HDR ブルーム）。大剣溜め斬り・録画・X 投稿対応 | [起動](https://caphtech.github.io/skellift/demo/wyvern_hunt.html) |
 | **NEON SLASH** | Game • Record & Share | 発光アバターで遊べる60秒ネオンゲーム。音付き録画＋X投稿対応（座ったまま可） | [起動](https://caphtech.github.io/skellift/demo/neon_slash.html) |
 | **AURA FLOW** | Art & Audio | 体の動きで 1,000 個の光粒子とペンタトニック空間シンセ＋録画・X投稿対応 | [起動](https://caphtech.github.io/skellift/demo/aura_flow.html) |
 | **REP STUDIO** | Fitness B2B | 回数カウント（Arm Raise / Squat / Jumping Jack）、角度アーク、可動レンジ、CSV 出力 | [起動](https://caphtech.github.io/skellift/demo/rep_studio.html) |

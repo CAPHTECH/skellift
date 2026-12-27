@@ -15,6 +15,7 @@ All demos work with **live webcam** (Chrome & iOS Safari WebGPU) or **camera-fre
 
 | Showcase | Category | Description | Live Demo |
 | --- | --- | --- | --- |
+| **WYVERN HUNT 3D** | Procedural PBR 3D | 100% programmatic sculpted 3D Wyvern & Dragonscale Armor (Voronoi scales, forged steel, 3×3 PCF shadows, HDR bloom) + Greatblade charge combat & X clip recording | [Hunt](https://caphtech.github.io/skellift/demo/wyvern_hunt.html) |
 | **NEON SLASH** | Game • Record & Share | Play as a glowing privacy avatar in a 60s synthwave game — record clips with synth audio & post to X | [Play](https://caphtech.github.io/skellift/demo/neon_slash.html) |
 | **AURA FLOW** | Art & Audio | 1,000 luminous particles + spatial pentatonic synth + clip recording & X share | [Launch](https://caphtech.github.io/skellift/demo/aura_flow.html) |
 | **REP STUDIO** | Fitness B2B | Sports-tech rep counter HUD (`Arm Raise`, `Squat`, `Jumping Jack`), angle arcs, ROM sparkline & CSV export | [Launch](https://caphtech.github.io/skellift/demo/rep_studio.html) |

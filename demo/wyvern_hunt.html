@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>WYVERN HUNT 3D — SkelLift Procedural PBR Action Game</title>
+  <style>
+    :root {
+      --bg: #080506;
+      --surface: rgba(18, 10, 10, 0.80);
+      --border: rgba(245, 158, 11, 0.34);
+      --amber: #f59e0b;
+      --crimson: #ef4444;
+      --gold: #fde047;
+      --text: #fef3c7;
+      --muted: #b8a398;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; min-height: 100%; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Inter", sans-serif;
+      overflow-x: hidden;
+    }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+      padding: 10px 18px; background: rgba(10, 6, 6, 0.94); border-bottom: 1px solid var(--border);
+    }
+    .brand { font-weight: 800; letter-spacing: 0.05em; font-size: 16px; }
+    .brand span { color: var(--amber); }
+    nav { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12.5px; align-items: center; }
+    nav a { color: #e2d1c3; text-decoration: none; }
+    nav a:hover, nav a.active { color: var(--amber); }
+    button.lang-btn {
+      padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border);
+      background: #1c1010; color: var(--amber); font-size: 11.5px; font-weight: 700;
+    }
+    .stage-wrap {
+      position: relative; width: 100%; max-width: 1280px; height: min(76vh, 720px); min-height: 440px;
+      margin: 12px auto; border-radius: 16px; overflow: hidden;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      box-shadow: 0 0 70px rgba(239, 68, 68, 0.18), 0 0 120px rgba(245, 158, 11, 0.10);
+      background: #060303; touch-action: none;
+    }
+    .stage-wrap > canvas {
+      position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab;
+    }
+    .stage-wrap > canvas:active { cursor: grabbing; }
+    .stage-wrap > video {
+      position: absolute; left: 14px; bottom: 14px; width: 184px; height: auto;
+      border-radius: 10px; border: 1px solid rgba(245, 158, 11, 0.65);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+      transform: scaleX(-1); opacity: 0; pointer-events: none; z-index: 4;
+      transition: opacity 0.2s ease;
+    }
+    .hud-boss {
+      position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+      width: min(620px, 78%); z-index: 4; pointer-events: none; text-align: center;
+    }
+    .boss-name {
+      display: inline-block; padding: 2px 12px; border-radius: 999px;
+      background: rgba(12, 6, 6, 0.72); border: 1px solid rgba(245, 158, 11, 0.35);
+      font-size: 11.5px; font-weight: 800; letter-spacing: 0.12em; color: #fde68a;
+      text-shadow: 0 2px 8px #000; margin-bottom: 4px;
+    }
+    .bar-bg {
+      height: 14px; border-radius: 999px; background: rgba(15, 8, 8, 0.85);
+      border: 1px solid rgba(245, 158, 11, 0.5); overflow: hidden; box-shadow: 0 4px 16px rgba(0,0,0,0.6);
+    }
+    .bar-fill-boss {
+      height: 100%; width: 100%; background: linear-gradient(90deg, #dc2626, #f59e0b, #fde047);
+      transition: width 0.12s linear;
+    }
+    .hud-corners {
+      position: absolute; top: 12px; left: 14px; right: 14px;
+      display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; z-index: 4;
+    }
+    .hud-pill {
+      background: var(--surface); border: 1px solid var(--border); backdrop-filter: blur(8px);
+      border-radius: 10px; padding: 6px 12px; font-variant-numeric: tabular-nums;
+    }
+    .hud-lbl { font-size: 9.5px; letter-spacing: 0.12em; color: var(--muted); text-transform: uppercase; }
+    .hud-val { font-size: 18px; font-weight: 800; color: var(--gold); line-height: 1.15; }
+    .hud-player {
+      position: absolute; right: 14px; bottom: 14px; width: 220px; z-index: 4; pointer-events: none;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px; backdrop-filter: blur(8px);
+    }
+    .bar-sm { height: 8px; border-radius: 999px; background: #1a0f0f; overflow: hidden; margin-top: 3px; border: 1px solid rgba(255,255,255,0.12); }
+    .bar-hp { height: 100%; width: 100%; background: linear-gradient(90deg, #10b981, #34d399); }
+    .bar-charge { height: 100%; width: 0%; background: linear-gradient(90deg, #f59e0b, #ef4444, #fef08a); }
+    #warnBanner {
+      position: absolute; top: 56px; left: 50%; transform: translateX(-50%);
+      padding: 6px 18px; border-radius: 999px; background: rgba(185, 28, 28, 0.88);
+      border: 1px solid #fca5a5; color: #fff; font-weight: 800; font-size: 13px; letter-spacing: 0.08em;
+      z-index: 5; pointer-events: none; display: none; box-shadow: 0 0 24px rgba(239,68,68,0.65);
+    }
+    #popLayer {
+      position: absolute; inset: 0; pointer-events: none; z-index: 4; overflow: hidden;
+    }
+    .dmg-pop {
+      position: absolute; font-weight: 900; font-size: 28px; color: #fde047;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.9), 0 0 14px rgba(239,68,68,0.8);
+      transform: translate(-50%, -50%);
+    }
+    .overlay-msg {
+      position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+      text-align: center; padding: 12px 16px 14px; z-index: 6; pointer-events: none;
+    }
+    .overlay-card {
+      pointer-events: auto; background: rgba(12, 7, 7, 0.74); border: 1px solid rgba(245, 158, 11, 0.5);
+      border-radius: 14px; padding: 10px 18px; max-width: 680px; backdrop-filter: blur(10px);
+    }
+    .overlay-card h1 { margin: 0 0 3px; font-size: 20px; letter-spacing: 0.08em; color: #fde68a; }
+    .overlay-card h1 span { color: var(--crimson); }
+    .overlay-card p { margin: 0 0 8px; font-size: 12px; color: #e5d5c5; line-height: 1.4; }
+    .controls {
+      max-width: 1280px; margin: 0 auto 10px; padding: 0 12px;
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center;
+    }
+    button, select {
+      background: #1a1010; color: var(--text); border: 1px solid #4d3228;
+      border-radius: 10px; padding: 9px 14px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit;
+    }
+    button.primary { background: linear-gradient(135deg, #b91c1c, #d97706); border-color: rgba(255,255,255,0.28); color: #fff; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button:hover:not(:disabled) { filter: brightness(1.1); }
+    #status { font-size: 12px; color: var(--muted); text-align: center; margin-bottom: 10px; padding: 0 12px; }
+    footer { text-align: center; font-size: 11px; color: #78665e; padding: 4px 12px 18px; }
+    #recPreview { width: 100%; max-height: 280px; border-radius: 10px; background: #000; margin-bottom: 10px; display: block; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Skel<span>Lift</span> // WYVERN HUNT 3D</div>
+    <nav>
+      <a href="./index.html" data-i18n="nav_overview">Overview</a>
+      <a href="./wyvern_hunt.html" class="active">WYVERN HUNT 3D</a>
+      <a href="./neon_slash.html">NEON SLASH</a>
+      <a href="./aura_flow.html">AURA FLOW</a>
+      <a href="./rep_studio.html">REP STUDIO</a>
+      <a href="./privacy_avatar.html">PRIVACY AVATAR</a>
+      <a href="./studio.html" data-i18n="nav_studio">Studio</a>
+      <button id="btnLang" class="lang-btn" type="button">日本語</button>
+    </nav>
+  </header>
+
+  <div class="stage-wrap" id="stageWrap">
+    <canvas id="glCanvas"></canvas>
+    <video id="video" autoplay playsinline muted></video>
+    <div id="popLayer"></div>
+
+    <div class="hud-corners">
+      <div class="hud-pill"><div class="hud-lbl" data-i18n="lbl_time">Quest Time</div><div id="hTime" class="hud-val">90</div></div>
+      <div class="hud-pill"><div class="hud-lbl">FPS / GPU</div><div id="hPerf" class="hud-val" style="font-size:13.5px;padding-top:3px;">-</div></div>
+    </div>
+
+    <div class="hud-boss">
+      <div class="boss-name" data-i18n="boss_name">IGNIS WYVERN — 業火飛竜</div>
+      <div class="bar-bg"><div id="bossBar" class="bar-fill-boss"></div></div>
+    </div>
+
+    <div id="warnBanner"></div>
+
+    <div class="hud-player">
+      <div style="display:flex;justify-content:space-between;font-size:10.5px;color:#cbd5e1;">
+        <span data-i18n="lbl_hp">Hunter HP</span><span id="hHpText">100 / 100</span>
+      </div>
+      <div class="bar-sm"><div id="hpBar" class="bar-hp"></div></div>
+      <div style="display:flex;justify-content:space-between;font-size:10.5px;color:#fde68a;margin-top:6px;">
+        <span data-i18n="lbl_charge">Greatblade Charge</span><span id="hChgText">LV.0</span>
+      </div>
+      <div class="bar-sm"><div id="chgBar" class="bar-charge"></div></div>
+    </div>
+
+    <div class="overlay-msg" id="startOverlay">
+      <div class="overlay-card">
+        <h1><span>WYVERN</span> HUNT 3D</h1>
+        <p id="overlayDesc" data-i18n="overlay_desc">100% programmatic 3D sculpted Wyvern &amp; Dragonscale Armor (Voronoi scales, forged steel, 3×3 PCF shadows, HDR bloom). Swing arms to Slash, raise both hands to Charge LV.3 True Charge, or cross arms for Runic Guard!</p>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+          <button id="btnStartCam" class="primary" data-i18n="btn_start_cam">Start Camera Hunt</button>
+          <button id="btnStartDemo" data-i18n="btn_start_demo">Watch Demo Hunt</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="btnRestart" class="primary" data-i18n="btn_restart">Restart Quest</button>
+    <button id="btnStop" data-i18n="btn_stop">Stop</button>
+    <select id="selCam" title="Camera preset">
+      <option value="hunt" selected data-i18n="cam_hunt">Camera: Over-Shoulder</option>
+      <option value="cinematic" data-i18n="cam_cinematic">Camera: Cinematic 3/4</option>
+      <option value="close" data-i18n="cam_close">Camera: Wyvern Close-Up</option>
+    </select>
+    <button id="btnPip">Camera PiP: OFF</button>
+    <button id="btnRec">● Record Clip</button>
+    <button id="btnMute">Sound: ON</button>
+  </div>
+  <div id="recPanel" style="display:none;max-width:720px;margin:0 auto 10px;padding:12px 14px;background:rgba(18,10,10,0.94);border:1px solid var(--border);border-radius:14px;text-align:center;">
+    <div style="font-size:12.5px;color:#fde68a;font-weight:700;margin-bottom:8px;" data-i18n="rec_ready">Hunt clip ready — save &amp; attach to your X post!</div>
+    <video id="recPreview" controls playsinline loop muted></video>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+      <button id="btnSaveClip" class="primary" data-i18n="btn_save_clip">Save / Share Video</button>
+      <button id="btnPostX" data-i18n="btn_post_x">Post Hunt to X</button>
+      <button id="btnCloseRec" data-i18n="btn_close">Close</button>
+    </div>
+  </div>
+  <div id="status" data-i18n="status_idle">Idle — drag stage to orbit 3D camera, scroll to zoom. 100% procedural 3D models &amp; PBR shaders (zero external assets).</div>
+  <footer data-i18n="footer">Developer procedural 3D game showcase powered by SkelLift WebGPU SDK &amp; WebGL2 PBR/Shadows. Geometric pose coordinates only — not for medical use.</footer>
+
+  <script type="module">
+    import { createShowcaseController, createCanvasRecorder, drawWatermark, openXIntent } from './showcase_common.js';
+    import { poseTo3DSkeleton } from './webgl3d_scene.js';
+    import { createWyvernHuntRenderer } from './wyvern_renderer.js';
+    import { initShowcaseI18n } from './i18n.js';
+
+    const I18N_DICT = {
+      en: {
+        __title: 'WYVERN HUNT 3D — SkelLift Procedural PBR Action Game',
+        nav_overview: 'Overview',
+        nav_studio: 'Studio',
+        lbl_time: 'Quest Time',
+        boss_name: 'IGNIS WYVERN — ELDER FLAME',
+        lbl_hp: 'Hunter HP',
+        lbl_charge: 'Greatblade Charge',
+        overlay_desc: '100% programmatic 3D sculpted Wyvern & Dragonscale Armor (Voronoi scales, forged steel, 3×3 PCF shadows, HDR bloom). Swing arms to Slash, raise both hands to Charge LV.3, or cross arms for Runic Guard!',
+        btn_start_cam: 'Start Camera Hunt',
+        btn_loading: 'Starting...',
+        btn_start_demo: 'Watch Demo Hunt',
+        btn_restart: 'Restart Quest',
+        btn_stop: 'Stop',
+        cam_hunt: 'Camera: Over-Shoulder',
+        cam_cinematic: 'Camera: Cinematic 3/4',
+        cam_close: 'Camera: Wyvern Close-Up',
+        btn_pip_on: 'Camera PiP: Corner',
+        btn_pip_off: 'Camera PiP: OFF',
+        btn_rec: '● Record Clip',
+        btn_rec_stop: '■ Stop Rec',
+        btn_sound_on: 'Sound: ON',
+        btn_sound_off: 'Sound: OFF',
+        rec_ready: 'Hunt clip ready — save & attach to your X post!',
+        btn_save_clip: 'Save / Share Video',
+        btn_post_x: 'Post Hunt to X',
+        btn_close: 'Close',
+        status_idle: 'Idle — drag stage to orbit 3D camera, scroll to zoom. 100% procedural 3D models & PBR shaders (zero external assets).',
+        status_stopped: 'Quest paused. Press Start or Restart Quest.',
+        status_no_rec: 'MediaRecorder is not supported in this browser.',
+        warn_fireball: 'WARNING: MAGMA FIREBALL!',
+        warn_breath: 'WARNING: INFERNO BREATH!',
+        warn_lunge: 'WARNING: WING LUNGE!',
+        warn_stagger: 'STAGGERED — STRIKE NOW!',
+        warn_enrage: 'ENRAGED — SCALES IGNITED!',
+        quest_clear: 'QUEST CLEAR!',
+        quest_fail: 'TIME UP — TRY AGAIN!',
+        footer: 'Developer procedural 3D game showcase powered by SkelLift WebGPU SDK & WebGL2 PBR/Shadows. Geometric pose coordinates only — not for medical use.',
+      },
+      ja: {
+        __title: 'WYVERN HUNT 3D — SkelLift プログラム生成 PBR ハンティング',
+        nav_overview: '概要',
+        nav_studio: 'スタジオ',
+        lbl_time: '制限時間',
+        boss_name: '業火飛竜 イグニスワイバーン',
+        lbl_hp: 'ハンター HP',
+        lbl_charge: '大剣チャージ',
+        overlay_desc: '完全プログラム記述の 3D 飛竜＆竜鱗鎧（Voronoi 竜鱗・鍛造鋼・3×3 PCF 影・HDR ブルーム）。腕振りで大剣斬撃、両手挙上で溜め斬り（LV.3）、腕クロスでルーンガード！',
+        btn_start_cam: 'カメラで狩猟開始',
+        btn_loading: '起動中...',
+        btn_start_demo: 'デモ狩猟を見る',
+        btn_restart: 'クエスト再開',
+        btn_stop: '停止',
+        cam_hunt: 'カメラ: 肩越しハンティング',
+        cam_cinematic: 'カメラ: シネマティック 3/4',
+        cam_close: 'カメラ: 飛竜クローズアップ',
+        btn_pip_on: '確認用 PiP: 左下表示',
+        btn_pip_off: '確認用 PiP: OFF',
+        btn_rec: '● 3D 録画する',
+        btn_rec_stop: '■ 録画停止',
+        btn_sound_on: 'サウンド: ON',
+        btn_sound_off: 'サウンド: OFF',
+        rec_ready: '狩猟クリップ録画完了 — 保存して X 投稿に添付してください！',
+        btn_save_clip: '動画を保存 / 共有',
+        btn_post_x: '狩猟結果を X に投稿',
+        btn_close: '閉じる',
+        status_idle: '待機中 — ドラッグで 3D カメラ回転・スクロールでズーム。外部アセットゼロの完全プログラム生成 3D！',
+        status_stopped: '停止しました。再開するにはスタートまたはクエスト再開を押してください。',
+        status_no_rec: 'このブラウザは MediaRecorder 録画に対応していません。',
+        warn_fireball: '警告: 火球ブレス！斬り返せ！',
+        warn_breath: '警告: 業火ブレス！ガードせよ！',
+        warn_lunge: '警告: 飛翔強襲！',
+        warn_stagger: 'ダウン中！溜め斬りの好機！',
+        warn_enrage: '怒り状態移行 — 竜鱗が赤熱！',
+        quest_clear: 'QUEST CLEAR! 討伐完了！',
+        quest_fail: '時間切れ — 再挑戦してください！',
+        footer: 'SkelLift WebGPU SDK と WebGL2 PBR/影を用いたプログラム生成 3D ゲームショーケースです。医療用途ではありません。',
+      },
+    };
+
+    // Procedural Hunt Web Audio (routed to speakers + MediaRecorder stream)
+    function createHuntAudio() {
+      let ctx = null, master = null, recDest = null, muted = false;
+      function ensure() {
+        if (!ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          ctx = new AC();
+          master = ctx.createGain();
+          master.gain.value = muted ? 0 : 1;
+          master.connect(ctx.destination);
+          if (typeof ctx.createMediaStreamDestination === 'function') {
+            recDest = ctx.createMediaStreamDestination();
+            master.connect(recDest);
+          }
+        }
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+        return ctx;
+      }
+      function noise(dur, filterFreq, gainVal, q = 1.2) {
+        if (muted) return;
+        const c = ensure(); if (!c || !master) return;
+        const buf = c.createBuffer(1, Math.floor(c.sampleRate * dur), c.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        const src = c.createBufferSource(); src.buffer = buf;
+        const flt = c.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.value = filterFreq; flt.Q.value = q;
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.001, c.currentTime);
+        g.gain.exponentialRampToValueAtTime(gainVal, c.currentTime + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + dur);
+        src.connect(flt).connect(g).connect(master);
+        src.start();
+      }
+      function tone(f0, f1, dur, type, vol) {
+        if (muted) return;
+        const c = ensure(); if (!c || !master) return;
+        const o = c.createOscillator(); const g = c.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(f0, c.currentTime);
+        o.frequency.exponentialRampToValueAtTime(Math.max(24, f1), c.currentTime + dur);
+        g.gain.setValueAtTime(0.001, c.currentTime);
+        g.gain.exponentialRampToValueAtTime(vol, c.currentTime + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + dur);
+        o.connect(g).connect(master);
+        o.start(); o.stop(c.currentTime + dur + 0.02);
+      }
+      return {
+        unlock: ensure,
+        setMuted(v) { muted = Boolean(v); if (master) master.gain.value = muted ? 0 : 1; },
+        isMuted: () => muted,
+        getAudioStream: () => recDest?.stream || null,
+        playSlash(lvl = 0) {
+          noise(0.18, 1200 + lvl * 400, 0.14 + lvl * 0.04, 1.5);
+          tone(220 + lvl * 90, 68, 0.22, 'sawtooth', 0.12 + lvl * 0.03);
+        },
+        playHit(crit = false) {
+          tone(crit ? 680 : 320, 95, 0.16, 'triangle', crit ? 0.18 : 0.12);
+          noise(0.11, crit ? 2200 : 900, 0.12, 1.0);
+        },
+        playGuard() {
+          tone(920, 440, 0.25, 'square', 0.11);
+          tone(1380, 740, 0.18, 'triangle', 0.08);
+        },
+        playRoar() {
+          tone(110, 48, 0.85, 'sawtooth', 0.16);
+          noise(0.78, 340, 0.18, 0.8);
+        },
+        playClear() {
+          [261.6, 329.6, 392.0, 523.25].forEach((f, idx) => {
+            setTimeout(() => tone(f, f * 1.01, 0.45, 'triangle', 0.11), idx * 140);
+          });
+        },
+      };
+    }
+
+    const video = document.getElementById('video');
+    const glCanvas = document.getElementById('glCanvas');
+    const stageWrap = document.getElementById('stageWrap');
+    const startOverlay = document.getElementById('startOverlay');
+    const overlayDesc = document.getElementById('overlayDesc');
+    const statusEl = document.getElementById('status');
+    const bossBar = document.getElementById('bossBar');
+    const hpBar = document.getElementById('hpBar');
+    const chgBar = document.getElementById('chgBar');
+    const hHpText = document.getElementById('hHpText');
+    const hChgText = document.getElementById('hChgText');
+    const hTime = document.getElementById('hTime');
+    const hPerf = document.getElementById('hPerf');
+    const warnBanner = document.getElementById('warnBanner');
+    const popLayer = document.getElementById('popLayer');
+    const btnStartCam = document.getElementById('btnStartCam');
+    const selCam = document.getElementById('selCam');
+    const btnPip = document.getElementById('btnPip');
+    const btnRec = document.getElementById('btnRec');
+    const btnMute = document.getElementById('btnMute');
+    const recPanel = document.getElementById('recPanel');
+    const recPreview = document.getElementById('recPreview');
+
+    let renderer = null;
+    try {
+      renderer = createWyvernHuntRenderer(glCanvas);
+    } catch (err) {
+      statusEl.textContent = `WebGL2 error: ${err?.message || err}`;
+    }
+
+    const recCanvas = document.createElement('canvas');
+    recCanvas.width = 1280; recCanvas.height = 720;
+    const recCtx = recCanvas.getContext('2d');
+    const audio = createHuntAudio();
+    const recorder = createCanvasRecorder({
+      canvasEl: recCanvas,
+      getAudioStream: () => audio.getAudioStream(),
+      fps: 30,
+    });
+
+    let cameraPreset = 'hunt';
+    let showPip = false;
+    let lastClip = null;
+    let lastFps = 0;
+    let skel3d = null;
+    let activeTracking = false;
+    let isDemoMode = false;
+    let questActive = false;
+    let questStartMs = 0;
+    const QUEST_SEC = 90;
+
+    // Combat state
+    const BOSS_MAX_HP = 1800;
+    let bossHp = BOSS_MAX_HP;
+    let hunterHp = 100;
+    let chargeVal = 0; // 0..1.5
+    let slashAnim = 0;
+    let slashFlash = 0;
+    let slashCooldown = 0;
+    let guarding = false;
+    let hitStop = 0;
+    let shake = 0;
+    let bloomBoost = 0;
+    let totalDmg = 0;
+    let prevWrist = { L: null, R: null };
+    const fireballs = [];
+    const particles = [];
+
+    const wyvern = {
+      x: 0, z: -2.6, yaw: 0, state: 'prowl', stateTimer: 2.2,
+      enrage: 0, hitFlash: 0, chargeGlow: 0, jumpY: 0,
+    };
+
+    const orbit = { yaw: 0, pitch: 0.12, zoom: 1.0 };
+    let drag = null;
+    glCanvas.addEventListener('pointerdown', (ev) => {
+      drag = { x: ev.clientX, y: ev.clientY, yaw: orbit.yaw, pitch: orbit.pitch };
+      glCanvas.setPointerCapture(ev.pointerId);
+    });
+    glCanvas.addEventListener('pointermove', (ev) => {
+      if (!drag) return;
+      orbit.yaw = Math.max(-2.2, Math.min(2.2, drag.yaw - (ev.clientX - drag.x) * 0.009));
+      orbit.pitch = Math.max(-0.08, Math.min(0.65, drag.pitch + (ev.clientY - drag.y) * 0.005));
+    });
+    glCanvas.addEventListener('pointerup', () => { drag = null; });
+    glCanvas.addEventListener('pointercancel', () => { drag = null; });
+    glCanvas.addEventListener('wheel', (ev) => {
+      ev.preventDefault();
+      orbit.zoom = Math.max(0.62, Math.min(1.65, orbit.zoom * (ev.deltaY > 0 ? 1.06 : 0.94)));
+    }, { passive: false });
+
+    let i18n = null;
+    const syncDynamicButtons = (tFn = i18n?.t) => {
+      if (!tFn) return;
+      btnRec.textContent = recorder.isRecording() ? tFn('btn_rec_stop') : tFn('btn_rec');
+      btnMute.textContent = audio.isMuted() ? tFn('btn_sound_off') : tFn('btn_sound_on');
+      btnPip.textContent = showPip ? tFn('btn_pip_on') : tFn('btn_pip_off');
+    };
+    i18n = initShowcaseI18n(I18N_DICT, {
+      toggleBtnEl: document.getElementById('btnLang'),
+      onLangChange: (_lang, tFn) => syncDynamicButtons(tFn),
+    });
+
+    function resize() {
+      const rect = stageWrap.getBoundingClientRect();
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      if (renderer) renderer.resize(Math.max(320, Math.floor(rect.width * dpr)), Math.max(240, Math.floor(rect.height * dpr)));
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function spawnSparks(x, y, z, color = [1.0, 0.78, 0.22], count = 20) {
+      for (let i = 0; i < count; i++) {
+        const th = Math.random() * Math.PI * 2;
+        const ph = (Math.random() - 0.2) * Math.PI;
+        const sp = 2.0 + Math.random() * 5.0;
+        particles.push({
+          x, y, z,
+          vx: Math.cos(th) * Math.cos(ph) * sp,
+          vy: Math.sin(ph) * sp + 1.5,
+          vz: Math.sin(th) * Math.cos(ph) * sp,
+          age: 0, life: 0.4 + Math.random() * 0.45,
+          size: 0.055 + Math.random() * 0.08,
+          color,
+        });
+      }
+    }
+
+    function showPopup(text, color = '#fde047') {
+      const el = document.createElement('div');
+      el.className = 'dmg-pop';
+      el.textContent = text;
+      el.style.color = color;
+      el.style.left = `${44 + Math.random() * 16}%`;
+      el.style.top = `${36 + Math.random() * 14}%`;
+      popLayer.appendChild(el);
+      const start = performance.now();
+      const anim = () => {
+        const p = (performance.now() - start) / 720;
+        if (p >= 1) { el.remove(); return; }
+        el.style.transform = `translate(-50%, calc(-50% - ${p * 64}px)) scale(${1.2 - p * 0.35})`;
+        el.style.opacity = String(1 - p * p);
+        requestAnimationFrame(anim);
+      };
+      requestAnimationFrame(anim);
+    }
+
+    function showWarn(text) {
+      if (!text) { warnBanner.style.display = 'none'; return; }
+      warnBanner.textContent = text;
+      warnBanner.style.display = 'block';
+    }
+
+    function updateHud() {
+      bossBar.style.width = `${Math.max(0, (bossHp / BOSS_MAX_HP) * 100)}%`;
+      hpBar.style.width = `${Math.max(0, hunterHp)}%`;
+      hHpText.textContent = `${Math.round(hunterHp)} / 100`;
+      const cPct = Math.min(100, (chargeVal / 1.35) * 100);
+      chgBar.style.width = `${cPct}%`;
+      const lvl = chargeVal >= 1.15 ? 'LV.3 MAX!' : (chargeVal >= 0.7 ? 'LV.2' : (chargeVal >= 0.3 ? 'LV.1' : 'LV.0'));
+      hChgText.textContent = lvl;
+    }
+
+    function triggerSlash() {
+      if (!questActive || slashCooldown > 0) return;
+      const lvl = chargeVal >= 1.15 ? 3 : (chargeVal >= 0.7 ? 2 : (chargeVal >= 0.3 ? 1 : 0));
+      const baseDmg = [68, 125, 210, 340][lvl];
+      const crit = lvl >= 2 || wyvern.state === 'stagger';
+      const dmg = Math.round(baseDmg * (wyvern.state === 'stagger' ? 1.4 : 1.0));
+      slashCooldown = 0.42;
+      slashAnim = 1.0;
+      slashFlash = 1.0;
+      chargeVal = 0;
+      audio.playSlash(lvl);
+
+      // Deflect incoming fireballs!
+      let deflected = 0;
+      for (const fb of fireballs) {
+        if (fb.z > -1.2 && fb.vz > 0) {
+          fb.vz = -Math.abs(fb.vz) * 1.6;
+          fb.vx *= -0.5;
+          deflected++;
+        }
+      }
+      if (deflected > 0) {
+        spawnSparks(0, 1.5, 1.4, [0.35, 0.92, 1.0], 24);
+        showPopup('COUNTER!', '#38bdf8');
+      }
+
+      bossHp = Math.max(0, bossHp - dmg);
+      totalDmg += dmg;
+      wyvern.hitFlash = 0.25;
+      hitStop = lvl >= 2 ? 0.045 : 0.025;
+      shake = lvl >= 2 ? 0.28 : 0.14;
+      bloomBoost = lvl >= 2 ? 0.65 : 0.32;
+      audio.playHit(crit);
+      spawnSparks(wyvern.x, 2.2, wyvern.z + 1.4, crit ? [1.0, 0.92, 0.25] : [1.0, 0.56, 0.18], lvl >= 2 ? 32 : 18);
+      showPopup(crit ? `${dmg}!` : `${dmg}`, crit ? '#fde047' : '#fb923c');
+
+      if (bossHp < BOSS_MAX_HP * 0.5 && wyvern.enrage < 0.5) {
+        wyvern.enrage = 1.0;
+        audio.playRoar();
+        showWarn(i18n.t('warn_enrage'));
+      }
+      if (lvl >= 3 && wyvern.state !== 'stagger') {
+        wyvern.state = 'stagger';
+        wyvern.stateTimer = 3.8;
+        showWarn(i18n.t('warn_stagger'));
+      }
+      if (bossHp <= 0) {
+        questActive = false;
+        audio.playClear();
+        if (recorder.isRecording()) finishRecording();
+        overlayDesc.textContent = `${i18n.t('quest_clear')} TOTAL DMG ${totalDmg}`;
+        startOverlay.style.display = 'flex';
+        showWarn('');
+      }
+      updateHud();
+    }
+
+    function buildIdleHunterSkeleton(tSec) {
+      const b = Math.sin(tSec * 2.1) * 0.025;
+      const demoSlash = isDemoMode ? Math.sin(tSec * 2.6) : 0;
+      const chargeLift = isDemoMode && Math.sin(tSec * 0.9) > 0.55 ? 0.28 : 0;
+      return [
+        { x: 0, y: 1.72 + b, z: 0.06, score: 1 },
+        { x: -0.04, y: 1.75 + b, z: 0.08, score: 1 },
+        { x: 0.04, y: 1.75 + b, z: 0.08, score: 1 },
+        { x: -0.10, y: 1.72 + b, z: 0.0, score: 1 },
+        { x: 0.10, y: 1.72 + b, z: 0.0, score: 1 },
+        { x: -0.24, y: 1.44 + b, z: 0.0, score: 1 },
+        { x: 0.24, y: 1.44 + b, z: 0.0, score: 1 },
+        { x: -0.44, y: 1.24 + b + chargeLift, z: 0.08, score: 1 },
+        { x: 0.44, y: 1.24 + b + chargeLift, z: 0.10, score: 1 },
+        { x: -0.52, y: 1.18 + chargeLift * 1.6, z: 0.28, score: 1 },
+        { x: 0.52 + demoSlash * 0.2, y: 1.22 + chargeLift * 1.7 + Math.abs(demoSlash) * 0.2, z: 0.34, score: 1 },
+        { x: -0.14, y: 0.96, z: 0.0, score: 1 },
+        { x: 0.14, y: 0.96, z: 0.0, score: 1 },
+        { x: -0.19, y: 0.52, z: 0.04, score: 1 },
+        { x: 0.19, y: 0.52, z: 0.04, score: 1 },
+        { x: -0.22, y: 0.06, z: -0.02, score: 1 },
+        { x: 0.22, y: 0.06, z: -0.02, score: 1 },
+      ];
+    }
+
+    function resetQuest() {
+      bossHp = BOSS_MAX_HP;
+      hunterHp = 100;
+      chargeVal = 0;
+      slashAnim = 0;
+      slashFlash = 0;
+      slashCooldown = 0;
+      guarding = false;
+      totalDmg = 0;
+      fireballs.length = 0;
+      particles.length = 0;
+      wyvern.x = 0; wyvern.z = -2.6; wyvern.yaw = 0;
+      wyvern.state = 'prowl'; wyvern.stateTimer = 2.4;
+      wyvern.enrage = 0; wyvern.hitFlash = 0; wyvern.chargeGlow = 0; wyvern.jumpY = 0;
+      questStartMs = performance.now();
+      questActive = true;
+      startOverlay.style.display = 'none';
+      audio.playRoar();
+      showWarn('');
+      updateHud();
+    }
+
+    let lastMs = performance.now();
+    function tick(now) {
+      let dt = Math.min(0.05, (now - lastMs) * 0.001);
+      lastMs = now;
+      if (hitStop > 0) {
+        hitStop -= dt;
+        dt *= 0.15;
+      }
+      const tSec = now * 0.001;
+
+      if (questActive) {
+        const rem = Math.max(0, QUEST_SEC - (now - questStartMs) * 0.001);
+        hTime.textContent = String(Math.ceil(rem));
+        if (rem <= 0) {
+          questActive = false;
+          if (recorder.isRecording()) finishRecording();
+          overlayDesc.textContent = i18n.t('quest_fail');
+          startOverlay.style.display = 'flex';
+        }
+
+        // Demo mode automated cinematic Hunter AI
+        if (isDemoMode) {
+          if (wyvern.state === 'fireball' || wyvern.state === 'breath') {
+            guarding = true;
+          } else {
+            guarding = false;
+            chargeVal = Math.min(1.35, chargeVal + dt * 0.52);
+            if (chargeVal >= 1.25 || (wyvern.state === 'stagger' && slashCooldown <= 0)) triggerSlash();
+          }
+        }
+
+        // Wyvern Boss AI State Machine
+        wyvern.stateTimer -= dt;
+        wyvern.x = Math.sin(tSec * (wyvern.enrage ? 0.9 : 0.5)) * 1.15;
+        if (wyvern.state === 'prowl') {
+          wyvern.chargeGlow = Math.max(0, wyvern.chargeGlow - dt * 1.2);
+          wyvern.jumpY = 0;
+          if (wyvern.stateTimer <= 0) {
+            const pick = Math.random();
+            if (pick < 0.45) {
+              wyvern.state = 'fireball'; wyvern.stateTimer = 2.6;
+              showWarn(i18n.t('warn_fireball')); audio.playRoar();
+            } else if (pick < 0.8) {
+              wyvern.state = 'breath'; wyvern.stateTimer = 2.8;
+              showWarn(i18n.t('warn_breath')); audio.playRoar();
+            } else {
+              wyvern.state = 'lunge'; wyvern.stateTimer = 1.6;
+              showWarn(i18n.t('warn_lunge'));
+            }
+          }
+        } else if (wyvern.state === 'fireball') {
+          wyvern.chargeGlow = 0.85;
+          if (Math.random() < dt * 1.8 && fireballs.length < 4) {
+            fireballs.push({
+              x: wyvern.x + (Math.random() - 0.5) * 0.6, y: 2.55, z: wyvern.z + 1.9,
+              vx: -wyvern.x * 0.25 + (Math.random() - 0.5) * 0.6, vy: -0.36, vz: 6.2, r: 0.36,
+            });
+          }
+          if (wyvern.stateTimer <= 0) { wyvern.state = 'prowl'; wyvern.stateTimer = 3.0; showWarn(''); }
+        } else if (wyvern.state === 'breath') {
+          wyvern.chargeGlow = 1.1;
+          if (Math.random() < 0.65) {
+            particles.push({
+              x: wyvern.x + (Math.random() - 0.5) * 0.35, y: 2.6, z: wyvern.z + 2.0,
+              vx: Math.sin(tSec * 2.2) * 1.8 + (Math.random() - 0.5) * 0.9,
+              vy: -0.35 + (Math.random() - 0.5) * 0.5, vz: 7.5 + Math.random() * 2.5,
+              age: 0, life: 0.85, size: 0.28 + Math.random() * 0.22,
+              color: Math.random() < 0.4 ? [1.0, 0.9, 0.3] : [1.0, 0.34, 0.06],
+            });
+          }
+          if (wyvern.stateTimer <= 0) { wyvern.state = 'prowl'; wyvern.stateTimer = 2.8; showWarn(''); }
+        } else if (wyvern.state === 'lunge') {
+          wyvern.jumpY = Math.sin((1 - wyvern.stateTimer / 1.6) * Math.PI) * 1.8;
+          if (wyvern.stateTimer <= 0) {
+            wyvern.jumpY = 0; wyvern.state = 'prowl'; wyvern.stateTimer = 2.8; showWarn('');
+            if (guarding) {
+              audio.playGuard(); chargeVal = Math.min(1.35, chargeVal + 0.5); showPopup('GUARD!', '#38bdf8');
+            } else {
+              hunterHp = Math.max(15, hunterHp - 12); shake = 0.22;
+            }
+          }
+        } else if (wyvern.state === 'stagger') {
+          wyvern.chargeGlow = 0;
+          if (wyvern.stateTimer <= 0) { wyvern.state = 'prowl'; wyvern.stateTimer = 2.6; showWarn(''); }
+        }
+        updateHud();
+      }
+
+      // Move fireballs & check guard/hit
+      for (let i = fireballs.length - 1; i >= 0; i--) {
+        const fb = fireballs[i];
+        fb.x += fb.vx * dt; fb.y += fb.vy * dt; fb.z += fb.vz * dt;
+        if (fb.z >= 2.8 && fb.vz > 0) {
+          if (guarding) {
+            audio.playGuard();
+            chargeVal = Math.min(1.35, chargeVal + 0.45);
+            spawnSparks(fb.x, fb.y, 2.7, [0.28, 0.92, 1.0], 22);
+            showPopup('BLOCK!', '#38bdf8');
+          } else if (questActive) {
+            hunterHp = Math.max(10, hunterHp - 10);
+            shake = 0.22;
+            spawnSparks(0, 1.4, 3.0, [1.0, 0.35, 0.08], 18);
+          }
+          fireballs.splice(i, 1);
+          continue;
+        }
+        if (fb.z <= wyvern.z + 1.4 && fb.vz < 0) {
+          bossHp = Math.max(0, bossHp - 180);
+          totalDmg += 180;
+          audio.playHit(true);
+          spawnSparks(fb.x, fb.y, fb.z, [1.0, 0.85, 0.2], 26);
+          showPopup('180!', '#38bdf8');
+          fireballs.splice(i, 1);
+          continue;
+        }
+        if (Math.abs(fb.z) > 18) fireballs.splice(i, 1);
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.age += dt;
+        if (p.age >= p.life) { particles.splice(i, 1); continue; }
+        p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      }
+
+      slashCooldown = Math.max(0, slashCooldown - dt);
+      slashAnim = Math.max(0, slashAnim - dt * 3.4);
+      slashFlash = Math.max(0, slashFlash - dt * 2.8);
+      wyvern.hitFlash = Math.max(0, wyvern.hitFlash - dt * 2.0);
+      shake = shake > 0.005 ? shake * Math.pow(0.02, dt) : 0;
+      bloomBoost = bloomBoost > 0.01 ? bloomBoost * Math.pow(0.05, dt) : 0;
+
+      const curSk = activeTracking && !isDemoMode && skel3d ? skel3d : buildIdleHunterSkeleton(tSec);
+      if (renderer) {
+        renderer.render({
+          timeSec: tSec,
+          cameraPreset,
+          orbitYaw: orbit.yaw,
+          orbitPitch: orbit.pitch,
+          orbitZoom: orbit.zoom,
+          shake,
+          bloomBoost,
+          wyvern,
+          hunterSkeleton: curSk,
+          chargeLevel: chargeVal / 1.35,
+          slashAnim,
+          slashFlash,
+          guarding,
+          fireballs,
+          particles,
+        });
+      }
+
+      // Synchronous capture onto recCanvas during recording
+      if (recorder.isRecording() && recCtx) {
+        const rw = recCanvas.width, rh = recCanvas.height;
+        recCtx.clearRect(0, 0, rw, rh);
+        recCtx.drawImage(glCanvas, 0, 0, rw, rh);
+        if (showPip && video.readyState >= 2 && video.videoWidth > 0) {
+          const pw = Math.round(rw * 0.19);
+          const ph = Math.round((video.videoHeight / video.videoWidth) * pw);
+          const px = 22, py = rh - ph - 22;
+          recCtx.save();
+          recCtx.translate(px + pw, py);
+          recCtx.scale(-1, 1);
+          recCtx.drawImage(video, 0, 0, pw, ph);
+          recCtx.restore();
+          recCtx.strokeStyle = '#f59e0b'; recCtx.lineWidth = 3; recCtx.strokeRect(px, py, pw, ph);
+        }
+        recCtx.save();
+        recCtx.font = '800 22px -apple-system, BlinkMacSystemFont, sans-serif';
+        recCtx.fillStyle = '#fde68a';
+        recCtx.fillText(`WYVERN HP ${Math.round((bossHp / BOSS_MAX_HP) * 100)}%   DMG ${totalDmg}   ${lastFps} FPS`, 28, 40);
+        recCtx.restore();
+        drawWatermark(recCtx, rw, rh, 'REC • Procedural 3D PBR');
+      }
+
+      requestAnimationFrame(tick);
+    }
+
+    async function finishRecording() {
+      const rec = await recorder.stop();
+      btnRec.textContent = i18n.t('btn_rec');
+      btnRec.classList.remove('primary');
+      if (rec) {
+        if (lastClip?.url) URL.revokeObjectURL(lastClip.url);
+        lastClip = rec;
+        recPreview.src = rec.url;
+        recPanel.style.display = 'block';
+      }
+    }
+
+    const ctrl = createShowcaseController({
+      videoEl: video,
+      filter: 'snappy',
+      onFrame(f) {
+        lastFps = f.fps;
+        hPerf.textContent = f.gpuMs > 0 ? `${f.fps} / ${f.gpuMs.toFixed(1)}ms` : `${f.fps} FPS`;
+        if (f.mode === 'demo') return;
+        activeTracking = true;
+        skel3d = poseTo3DSkeleton(f.keypoints, f.keypoints3d, skel3d);
+        if (!questActive) return;
+
+        // Motion gesture mapping: Swing = Slash, Both hands high = Charge, Wrists crossed = Guard
+        const k = f.keypoints;
+        const lSh = k[5], rSh = k[6], lWr = k[9], rWr = k[10];
+        if (lWr?.score >= 0.25 && rWr?.score >= 0.25 && lSh?.score >= 0.25 && rSh?.score >= 0.25) {
+          const handsHigh = lWr.y < lSh.y - 0.08 && rWr.y < rSh.y - 0.08;
+          const wristClose = Math.hypot(lWr.x - rWr.x, lWr.y - rWr.y) < 0.12 && lWr.y >= lSh.y - 0.04;
+          guarding = wristClose;
+          if (handsHigh) chargeVal = Math.min(1.35, chargeVal + 0.032);
+
+          if (prevWrist.L && prevWrist.R) {
+            const vL = Math.hypot(lWr.x - prevWrist.L.x, lWr.y - prevWrist.L.y);
+            const vR = Math.hypot(rWr.x - prevWrist.R.x, rWr.y - prevWrist.R.y);
+            if (!guarding && Math.max(vL, vR) > 0.075) triggerSlash();
+          }
+          prevWrist.L = { x: lWr.x, y: lWr.y };
+          prevWrist.R = { x: rWr.x, y: rWr.y };
+        }
+      },
+      onStatus(msg) { statusEl.textContent = msg; },
+    });
+
+    ctrl.preload();
+
+    btnStartCam.onclick = async () => {
+      audio.unlock();
+      isDemoMode = false;
+      btnStartCam.disabled = true;
+      btnStartCam.textContent = i18n.t('btn_loading');
+      try {
+        const ok = await ctrl.startCamera();
+        if (ok) resetQuest();
+      } finally {
+        btnStartCam.disabled = false;
+        btnStartCam.textContent = i18n.t('btn_start_cam');
+      }
+    };
+    document.getElementById('btnStartDemo').onclick = () => {
+      audio.unlock();
+      isDemoMode = true;
+      ctrl.startDemo();
+      resetQuest();
+    };
+    document.getElementById('btnRestart').onclick = () => {
+      audio.unlock();
+      if (!ctrl.isRunning()) { isDemoMode = true; ctrl.startDemo(); }
+      resetQuest();
+    };
+    document.getElementById('btnStop').onclick = () => {
+      questActive = false; isDemoMode = false; activeTracking = false; skel3d = null;
+      if (recorder.isRecording()) finishRecording();
+      ctrl.stop();
+      startOverlay.style.display = 'flex';
+      overlayDesc.textContent = i18n.t('status_stopped');
+      showWarn('');
+    };
+    selCam.onchange = () => { cameraPreset = selCam.value; };
+    btnPip.onclick = () => {
+      showPip = !showPip;
+      video.style.opacity = showPip ? '0.92' : '0';
+      btnPip.textContent = showPip ? i18n.t('btn_pip_on') : i18n.t('btn_pip_off');
+    };
+    btnRec.onclick = async () => {
+      audio.unlock();
+      if (!recorder.isSupported()) { statusEl.textContent = i18n.t('status_no_rec'); return; }
+      if (recorder.isRecording()) await finishRecording();
+      else {
+        recPanel.style.display = 'none';
+        if (recorder.start()) { btnRec.textContent = i18n.t('btn_rec_stop'); btnRec.classList.add('primary'); }
+      }
+    };
+    document.getElementById('btnSaveClip').onclick = async () => {
+      const text = i18n.getLang() === 'ja'
+        ? `完全プログラム生成 3D の業火飛竜をブラウザ WebGPU + WebGL2 PBR で狩猟！総ダメージ ${totalDmg} #SkelLift #WebGPU`
+        : `Hunting a 100% programmatically sculpted PBR 3D Wyvern in the browser with WebGPU + KineLift-3D! Total DMG ${totalDmg} #SkelLift #WebGPU`;
+      await recorder.saveOrShare(lastClip, `skellift_wyvern_hunt_${totalDmg}`, text);
+    };
+    document.getElementById('btnPostX').onclick = () => {
+      const text = i18n.getLang() === 'ja'
+        ? `外部アセットゼロ！プログラム記述の 3D 飛竜＆竜鱗鎧（PBR＋実シャドウマップ）と戦う WYVERN HUNT 3D をブラウザで実行（総ダメージ ${totalDmg}）！`
+        : `Zero external assets — fighting a programmatically sculpted PBR 3D Wyvern with real shadow maps locally in the browser (Total DMG ${totalDmg})!`;
+      openXIntent({ text, url: 'https://caphtech.github.io/skellift/demo/wyvern_hunt.html', hashtags: 'SkelLift,WebGPU' });
+    };
+    document.getElementById('btnCloseRec').onclick = () => { recPanel.style.display = 'none'; };
+    btnMute.onclick = () => {
+      const next = !audio.isMuted();
+      audio.setMuted(next);
+      btnMute.textContent = next ? i18n.t('btn_sound_off') : i18n.t('btn_sound_on');
+    };
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

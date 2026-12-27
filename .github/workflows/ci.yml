@@ -35,3 +35,5 @@ jobs:
       - run: node --check demo/avatar_renderer.js
       - run: node --check demo/i18n.js
       - run: node --check demo/webgl3d_scene.js
+      - run: node --check demo/wyvern_models.js
+      - run: node --check demo/wyvern_renderer.js
