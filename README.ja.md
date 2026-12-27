@@ -15,12 +15,12 @@ Copyright (c) 2026 **CAPH TECH Inc.**
 
 | ショーケース | カテゴリ | 内容 | デモ |
 | --- | --- | --- | --- |
-| **NEON SLASH** | Game | 60秒ネオンゲーム。両手のプラズマブレードでオーブを斬り、レーザーを回避（座ったまま可） | [起動](https://caphtech.github.io/skellift/demo/neon_slash.html) |
-| **AURA FLOW** | Art & Audio | 体の動きで 1,000 個の光粒子とペンタトニック空間シンセを操るアートデモ | [起動](https://caphtech.github.io/skellift/demo/aura_flow.html) |
+| **NEON SLASH** | Game • Record & Share | 発光アバターで遊べる60秒ネオンゲーム。音付き録画＋X投稿対応（座ったまま可） | [起動](https://caphtech.github.io/skellift/demo/neon_slash.html) |
+| **AURA FLOW** | Art & Audio | 体の動きで 1,000 個の光粒子とペンタトニック空間シンセ＋録画・X投稿対応 | [起動](https://caphtech.github.io/skellift/demo/aura_flow.html) |
 | **REP STUDIO** | Fitness B2B | 回数カウント（Arm Raise / Squat / Jumping Jack）、角度アーク、可動レンジ、CSV 出力 | [起動](https://caphtech.github.io/skellift/demo/rep_studio.html) |
-| **PRIVACY AVATAR** | Privacy B2B | カメラ映像を出さず **204 B/frame** の骨格座標だけでアバター駆動（生映像 ~300 KB 比） | [起動](https://caphtech.github.io/skellift/demo/privacy_avatar.html) |
+| **PRIVACY AVATAR** | Privacy B2B | カメラ映像を出さず **204 B/frame** の骨格座標だけでアバター駆動＋録画・X投稿対応 | [起動](https://caphtech.github.io/skellift/demo/privacy_avatar.html) |
+| **SkelLift Studio** | Utility (2D+3D) | 2D+3D 幾何アライメント可視化・360° 回転ビュー（`KineLift-3D` 公開プレビュー対応） | [起動](https://caphtech.github.io/skellift/demo/studio.html) |
 | **Device Bench** | Benchmark | 実機ベンチマーク＆60秒サーマルソークテスト | [起動](https://caphtech.github.io/skellift/demo/bench.html) |
-| **SkelLift Studio** | Utility | 幾何アライメント可視化（公開プレビューは 2D、3D は契約者限定） | [起動](https://caphtech.github.io/skellift/demo/studio.html) |
 
 ## 実機ベンチマーク（FP16 WebGPU 実測）
 
@@ -40,8 +40,8 @@ Copyright (c) 2026 **CAPH TECH Inc.**
 | 対象 | ライセンス / 配布区分 |
 | --- | --- |
 | `sdk/`（JS/TS ラッパー・型定義） | **MIT**（[`sdk/LICENSE`](sdk/LICENSE) ※エンジン・重みには非適用） |
-| `engine/` WASM/WGSL エンジン＋`demo/` UI＋公開軽量重み（`KDT1` / `KFW1`） | **PolyForm Noncommercial 1.0.0**（[`LICENSE-NC.md`](LICENSE-NC.md)）+ 30日間社内非本番評価ライダー（[`EVALUATION-LICENSE.md`](EVALUATION-LICENSE.md)） |
-| 商用高精度 2D（`v2.1 Commercial`）・3D（`K3D1`） | **契約者限定・商用 EULA のみ**（リポジトリ非同梱） |
+| `engine/` WASM/WGSL エンジン＋`demo/` UI＋公開プレビュー重み（`KDT1` / `KFW1` / `K3D1`） | **PolyForm Noncommercial 1.0.0**（[`LICENSE-NC.md`](LICENSE-NC.md)）+ 30日間社内非本番評価ライダー（[`EVALUATION-LICENSE.md`](EVALUATION-LICENSE.md)） |
+| 商用高精度 2D（`v2.1 Commercial`） | **契約者限定・商用 EULA のみ**（リポジトリ非同梱） |
 
 第三者データセット・教師モデル・事前学習系譜（`facebookresearch/mae` CC-BY-NC 4.0 を含む）・依存クレートの帰属表示は [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) および [`LICENSE-APACHE-2.0.txt`](LICENSE-APACHE-2.0.txt) をご覧ください。
 

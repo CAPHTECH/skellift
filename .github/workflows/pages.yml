@@ -48,9 +48,11 @@ jobs:
           gh release download v0.1.0-preview --repo "${{ github.repository }}" \
             --pattern "kinedet_nano.kdet" \
             --pattern "kineflow_v1_static.kfw" \
+            --pattern "kinelift_3d.k3d" \
             --dir _site/demo
           echo "dce4f247606aa16a7826c14ac02cade7e0fb7c6c315b81610dcea52a4e441790  _site/demo/kinedet_nano.kdet" | sha256sum -c -
           echo "15b3308a01f293ee28d3fbb41828bca6974036c601acc77234861622914c1529  _site/demo/kineflow_v1_static.kfw" | sha256sum -c -
+          echo "0c287fb9d529b0e4d07fc47e7f50a6b00771e650d79b37e7e4c3f21fe37d12dd  _site/demo/kinelift_3d.k3d" | sha256sum -c -
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

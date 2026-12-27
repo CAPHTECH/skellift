@@ -3,10 +3,11 @@ SCOPE NOTE (SkelLift — CAPH TECH Inc.):
 - Required Notice: Copyright 2026 CAPH TECH Inc.
 - The PolyForm Noncommercial License 1.0.0 text below governs the Rust/WASM/WGSL
   inference engine (`engine/`), browser demo UI (`demo/`), and explicitly designated
-  public lightweight model weights (`KDT1`, `KFW1`) ONLY.
+  public preview model weights (`KDT1`, `KFW1`, `K3D1`) ONLY.
 - The JavaScript/TypeScript wrapper in `sdk/` is licensed separately under MIT (see `sdk/LICENSE`).
-- Commercial-only weights (`v2.1 Commercial`, `K3D1 KineLift-3D`) are NOT licensed
-  under PolyForm Noncommercial and require a separate Commercial EULA.
+- Commercial-only weights (`v2.1 Commercial`) are NOT licensed under PolyForm Noncommercial
+  and require a separate Commercial EULA (which also covers commercial production use of
+  `KDT1`, `KFW1`, and `K3D1`).
 - 30-day internal non-production evaluation rider: `EVALUATION-LICENSE.md`. Commercial EULA: provided separately to subscribers.
 -->
 

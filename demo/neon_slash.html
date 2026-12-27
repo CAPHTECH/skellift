@@ -119,17 +119,35 @@
     <button id="btnPlayAgain" class="primary">Restart</button>
     <button id="btnStop">Stop</button>
     <select id="selBg" title="Camera background mode">
-      <option value="dim" selected>Background: Dim Camera</option>
-      <option value="full">Background: Full Camera</option>
-      <option value="dark">Background: Privacy Dark (No Video)</option>
+      <option value="avatar" selected>Mode: Privacy Avatar (No Video)</option>
+      <option value="avatar-dim">Mode: Dim Camera + Avatar</option>
+      <option value="dim">Mode: Dim Camera Only</option>
+      <option value="full">Mode: Full Camera</option>
+      <option value="dark">Mode: Tunnel Only</option>
     </select>
+    <select id="selAvatarStyle" title="Avatar style">
+      <option value="cyber" selected>Avatar: Cyber Holo</option>
+      <option value="solar">Avatar: Solar Mech</option>
+      <option value="constellation">Avatar: Constellation</option>
+    </select>
+    <button id="btnRec">● Record Clip</button>
     <button id="btnMute">Sound: ON</button>
+  </div>
+  <div id="recPanel" style="display:none;max-width:720px;margin:0 auto 10px;padding:12px 14px;background:rgba(12,18,36,0.92);border:1px solid rgba(34,211,238,0.4);border-radius:14px;text-align:center;">
+    <div style="font-size:12.5px;color:#22d3ee;font-weight:700;margin-bottom:8px;">Clip ready — save the video and attach it to your X post!</div>
+    <video id="recPreview" controls playsinline loop muted style="position:static;transform:none;opacity:1;width:100%;max-height:280px;border-radius:10px;background:#000;margin-bottom:10px;"></video>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+      <button id="btnSaveClip" class="primary">Save / Share Video</button>
+      <button id="btnPostX">Post Score to X</button>
+      <button id="btnCloseRec">Close</button>
+    </div>
   </div>
   <div id="status">Idle — local WebGPU inference (no video leaves your device)</div>
   <footer>Developer showcase game powered by SkelLift WebGPU SDK. Geometric pose coordinates only — not for medical use.</footer>
 
   <script type="module">
-    import { createShowcaseController, createSynthAudio } from './showcase_common.js';
+    import { createShowcaseController, createSynthAudio, createCanvasRecorder, drawWatermark, openXIntent } from './showcase_common.js';
+    import { drawGlowAvatar } from './avatar_renderer.js';
 
     const video = document.getElementById('video');
     const canvas = document.getElementById('fx');
@@ -144,14 +162,26 @@
     const hTime = document.getElementById('hTime');
     const hPerf = document.getElementById('hPerf');
     const selBg = document.getElementById('selBg');
+    const selAvatarStyle = document.getElementById('selAvatarStyle');
+    const btnRec = document.getElementById('btnRec');
     const btnMute = document.getElementById('btnMute');
+    const recPanel = document.getElementById('recPanel');
+    const recPreview = document.getElementById('recPreview');
 
     const BEST_KEY = 'skellift_neon_slash_best';
     let bestScore = Number(localStorage.getItem(BEST_KEY) || 0);
     hBest.textContent = String(bestScore);
 
     const audio = createSynthAudio();
-    let bgMode = 'dim';
+    const recorder = createCanvasRecorder({
+      canvasEl: canvas,
+      getAudioStream: () => audio.getAudioStream(),
+      fps: 30,
+    });
+    let lastClip = null;
+    let lastFps = 0;
+    let bgMode = 'avatar';
+    let avatarStyle = 'cyber';
     let roundActive = false;
     let roundStartMs = 0;
     const ROUND_SEC = 60;
@@ -180,7 +210,9 @@
       applyBg();
     }
     function applyBg() {
-      video.style.opacity = bgMode === 'dark' ? '0' : (bgMode === 'dim' ? '0.28' : '0.88');
+      if (bgMode === 'avatar' || bgMode === 'dark') video.style.opacity = '0';
+      else if (bgMode === 'avatar-dim' || bgMode === 'dim') video.style.opacity = '0.26';
+      else video.style.opacity = '0.88';
     }
     window.addEventListener('resize', resize);
     resize();
@@ -229,7 +261,7 @@
       const vpX = w * 0.5;
       const vpY = h * 0.46;
       const bgGrad = ctx.createRadialGradient(vpX, vpY, 10, vpX, vpY, Math.max(w, h) * 0.75);
-      if (bgMode === 'dark') {
+      if (bgMode === 'dark' || bgMode === 'avatar') {
         bgGrad.addColorStop(0, '#131d47');
         bgGrad.addColorStop(0.55, '#070b1e');
         bgGrad.addColorStop(1, '#02040a');
@@ -341,6 +373,11 @@
 
       drawTunnel(w, h, tSec);
 
+      // Draw glowing privacy avatar behind orbs & plasma blades
+      if ((bgMode === 'avatar' || bgMode === 'avatar-dim') && lastKpts) {
+        drawGlowAvatar(ctx, lastKpts, w, h, avatarStyle, tSec, { alpha: 0.9 });
+      }
+
       // Update & draw game entities
       if (roundActive) {
         const elapsed = (now - roundStartMs) * 0.001;
@@ -354,6 +391,7 @@
             localStorage.setItem(BEST_KEY, String(bestScore));
             hBest.textContent = String(bestScore);
           }
+          if (recorder.isRecording()) finishRecording();
           overlayDesc.textContent = `FINISH! SCORE ${score} / MAX COMBO ${maxCombo}x / HIT ${hitCount} / MISS ${missCount}`;
           startOverlay.style.display = 'flex';
         } else {
@@ -535,9 +573,33 @@
         ctx.fillText(pp.text, pp.x, pp.y);
       }
       ctx.restore();
+      // Burn subtle scoreboard + SkelLift watermark into canvas for recorded X clips
+      if (recorder.isRecording()) {
+        ctx.save();
+        ctx.font = `800 ${Math.max(16, Math.round(w / 46))}px -apple-system, BlinkMacSystemFont, sans-serif`;
+        ctx.fillStyle = 'rgba(248,250,252,0.92)';
+        ctx.fillText(`SCORE ${score}   COMBO ${combo}x   ${lastFps} FPS`, 22, 38);
+        ctx.restore();
+      }
+      drawWatermark(ctx, w, h, recorder.isRecording() ? 'REC' : '');
       ctx.restore();
 
       requestAnimationFrame(tick);
+    }
+
+    function showClip(rec) {
+      if (!rec) return;
+      if (lastClip?.url) URL.revokeObjectURL(lastClip.url);
+      lastClip = rec;
+      recPreview.src = rec.url;
+      recPanel.style.display = 'block';
+    }
+
+    async function finishRecording() {
+      const rec = await recorder.stop();
+      btnRec.textContent = '● Record Clip';
+      btnRec.classList.remove('primary');
+      showClip(rec);
     }
 
     const ctrl = createShowcaseController({
@@ -545,6 +607,7 @@
       filter: 'snappy',
       onFrame(f) {
         lastKpts = f.keypoints;
+        lastFps = f.fps;
         hPerf.textContent = f.gpuMs > 0 ? `${f.fps} / ${f.gpuMs.toFixed(1)}ms` : `${f.fps} FPS`;
       },
       onStatus(msg) { statusEl.textContent = msg; },
@@ -553,8 +616,37 @@
     document.getElementById('btnStartCam').onclick = async () => { audio.unlock(); await ctrl.startCamera(); resetGame(); };
     document.getElementById('btnStartDemo').onclick = () => { audio.unlock(); ctrl.startDemo(); resetGame(); };
     document.getElementById('btnPlayAgain').onclick = () => { audio.unlock(); if (!ctrl.isRunning()) ctrl.startDemo(); resetGame(); };
-    document.getElementById('btnStop').onclick = () => { roundActive = false; ctrl.stop(); startOverlay.style.display = 'flex'; overlayDesc.textContent = 'Stopped. Press Start or Restart to play again.'; };
+    document.getElementById('btnStop').onclick = () => { roundActive = false; if (recorder.isRecording()) finishRecording(); ctrl.stop(); startOverlay.style.display = 'flex'; overlayDesc.textContent = 'Stopped. Press Start or Restart to play again.'; };
     selBg.onchange = () => { bgMode = selBg.value; applyBg(); };
+    selAvatarStyle.onchange = () => { avatarStyle = selAvatarStyle.value; };
+    btnRec.onclick = async () => {
+      audio.unlock();
+      if (!recorder.isSupported()) {
+        statusEl.textContent = 'MediaRecorder is not supported in this browser.';
+        return;
+      }
+      if (recorder.isRecording()) {
+        await finishRecording();
+      } else {
+        recPanel.style.display = 'none';
+        if (recorder.start()) {
+          btnRec.textContent = '■ Stop Rec';
+          btnRec.classList.add('primary');
+        }
+      }
+    };
+    document.getElementById('btnSaveClip').onclick = async () => {
+      const text = `Played NEON SLASH with my glowing privacy avatar — Score ${score} (Max ${maxCombo}x) at ${lastFps} FPS locally on WebGPU! #SkelLift #WebGPU`;
+      await recorder.saveOrShare(lastClip, `skellift_neon_slash_${score}`, text);
+    };
+    document.getElementById('btnPostX').onclick = () => {
+      openXIntent({
+        text: `Just played NEON SLASH with a glowing privacy avatar — Score ${score} (Max ${maxCombo}x) running 100% locally in the browser at ${lastFps} FPS (zero video upload)!`,
+        url: 'https://caphtech.github.io/skellift/demo/neon_slash.html',
+        hashtags: 'SkelLift,WebGPU',
+      });
+    };
+    document.getElementById('btnCloseRec').onclick = () => { recPanel.style.display = 'none'; };
     btnMute.onclick = () => {
       const next = !audio.isMuted();
       audio.setMuted(next);

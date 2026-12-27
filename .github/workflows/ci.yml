@@ -32,3 +32,4 @@ jobs:
       - run: node --check sdk/index.js
       - run: node --check demo/posture_math.js
       - run: node --check demo/showcase_common.js
+      - run: node --check demo/avatar_renderer.js

@@ -35,8 +35,8 @@ This file documents third-party datasets, upstream teacher models, and runtime/b
 ### 2.3 `KineDet-nano` (`KDT1`)
 - **Training:** Trained from scratch on MS COCO 2017 `instances_train2017.json` (person bounding boxes only). No external teacher model or pretrained weights.
 
-### 2.4 `KineLift-3D` (`K3D1`, Subscriber-Only)
-- **Data Provenance:** 100% original procedural forward-kinematics generator. No external motion-capture datasets (no AMASS, Human3.6M, 3DPW, MPII, or AI Challenger).
+### 2.4 `KineLift-3D` (`K3D1` / `kinelift_3d.k3d`, Public Preview under PolyForm NC)
+- **Data Provenance:** 100% original procedural forward-kinematics generator. No external motion-capture datasets (no AMASS, Human3.6M, 3DPW, MPII, or AI Challenger). Distributed publicly under PolyForm Noncommercial 1.0.0; commercial/production use requires a Commercial EULA.
 
 ---
 

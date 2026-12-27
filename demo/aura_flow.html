@@ -55,14 +55,24 @@
       <option value="biolum">Palette: Biolum</option>
       <option value="sakura">Palette: Sakura</option>
     </select>
+    <button id="btnRec">● Record Clip</button>
     <button id="btnBg">Camera Video: OFF</button>
     <button id="btnMute">Spatial Synth: ON</button>
+  </div>
+  <div id="recPanel" style="display:none;max-width:720px;margin:0 auto 10px;padding:12px 14px;background:rgba(3,6,15,0.94);border:1px solid rgba(45,212,191,0.4);border-radius:14px;text-align:center;">
+    <div style="font-size:12.5px;color:#2dd4bf;font-weight:700;margin-bottom:8px;">Particle art clip ready (with synth audio) — save &amp; attach to X!</div>
+    <video id="recPreview" controls playsinline loop muted style="position:static;transform:none;opacity:1;width:100%;max-height:280px;border-radius:10px;background:#000;margin-bottom:10px;"></video>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+      <button id="btnSaveClip" class="primary">Save / Share Video</button>
+      <button id="btnPostX">Post to X</button>
+      <button id="btnCloseRec">Close</button>
+    </div>
   </div>
   <div id="status">Idle — move your hands to sculpt 1,000 luminous particles and trigger pentatonic synth chimes.</div>
   <footer>Interactive WebGPU art showcase. All inference runs locally — no video is uploaded.</footer>
 
   <script type="module">
-    import { createShowcaseController, createSynthAudio, COCO_SKELETON_EDGES } from './showcase_common.js';
+    import { createShowcaseController, createSynthAudio, createCanvasRecorder, drawWatermark, openXIntent, COCO_SKELETON_EDGES } from './showcase_common.js';
 
     const video = document.getElementById('video');
     const canvas = document.getElementById('art');
@@ -71,8 +81,11 @@
     const perfEl = document.getElementById('perf');
     const statusEl = document.getElementById('status');
     const selPalette = document.getElementById('selPalette');
+    const btnRec = document.getElementById('btnRec');
     const btnBg = document.getElementById('btnBg');
     const btnMute = document.getElementById('btnMute');
+    const recPanel = document.getElementById('recPanel');
+    const recPreview = document.getElementById('recPreview');
 
     const PALETTES = {
       aurora: ['#2dd4bf', '#38bdf8', '#818cf8', '#c084fc'],
@@ -82,6 +95,13 @@
     };
 
     const audio = createSynthAudio();
+    const recorder = createCanvasRecorder({
+      canvasEl: canvas,
+      getAudioStream: () => audio.getAudioStream(),
+      fps: 30,
+    });
+    let lastClip = null;
+    let lastFps = 0;
     let paletteKey = 'aurora';
     let showVideo = false;
     let lastKpts = null;
@@ -214,7 +234,21 @@
         }
       }
       ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+      drawWatermark(ctx, w, h, recorder.isRecording() ? 'REC' : '');
       requestAnimationFrame(render);
+    }
+
+    async function finishRec() {
+      const rec = await recorder.stop();
+      btnRec.textContent = '● Record Clip';
+      btnRec.classList.remove('primary');
+      if (rec) {
+        if (lastClip?.url) URL.revokeObjectURL(lastClip.url);
+        lastClip = rec;
+        recPreview.src = rec.url;
+        recPanel.style.display = 'block';
+      }
     }
 
     const ctrl = createShowcaseController({
@@ -222,6 +256,7 @@
       filter: 'smooth',
       onFrame(f) {
         lastKpts = f.keypoints;
+        lastFps = f.fps;
         perfEl.textContent = f.gpuMs > 0 ? `${f.fps} FPS | ${f.gpuMs.toFixed(1)} ms GPU` : `${f.fps} FPS`;
       },
       onStatus(msg) { statusEl.textContent = msg; },
@@ -229,8 +264,35 @@
 
     document.getElementById('btnCam').onclick = () => { audio.unlock(); ctrl.startCamera(); };
     document.getElementById('btnDemo').onclick = () => { audio.unlock(); ctrl.startDemo(); };
-    document.getElementById('btnStop').onclick = () => { ctrl.stop(); lastKpts = null; prevWrists = { L: null, R: null }; };
+    document.getElementById('btnStop').onclick = () => { if (recorder.isRecording()) finishRec(); ctrl.stop(); lastKpts = null; prevWrists = { L: null, R: null }; };
     selPalette.onchange = () => { paletteKey = selPalette.value; };
+    btnRec.onclick = async () => {
+      audio.unlock();
+      if (!recorder.isSupported()) {
+        statusEl.textContent = 'MediaRecorder is not supported in this browser.';
+        return;
+      }
+      if (recorder.isRecording()) {
+        await finishRec();
+      } else {
+        recPanel.style.display = 'none';
+        if (recorder.start()) {
+          btnRec.textContent = '■ Stop Rec';
+          btnRec.classList.add('primary');
+        }
+      }
+    };
+    document.getElementById('btnSaveClip').onclick = async () => {
+      await recorder.saveOrShare(lastClip, 'skellift_aura_flow', 'Sculpting 1,000 luminous particles & spatial synth audio with body motion locally in WebGPU! #SkelLift #WebGPU');
+    };
+    document.getElementById('btnPostX').onclick = () => {
+      openXIntent({
+        text: `Sculpting 1,000 luminous particles & pentatonic synth chimes with my hands at ${lastFps} FPS — 100% local WebGPU!`,
+        url: 'https://caphtech.github.io/skellift/demo/aura_flow.html',
+        hashtags: 'SkelLift,WebGPU',
+      });
+    };
+    document.getElementById('btnCloseRec').onclick = () => { recPanel.style.display = 'none'; };
     btnBg.onclick = () => {
       showVideo = !showVideo;
       video.style.opacity = showVideo ? '0.35' : '0';

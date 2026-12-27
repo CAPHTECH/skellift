@@ -2,7 +2,7 @@
 
 **Effective Date:** 2026-12-27
 **Licensor:** CAPH TECH Inc. ("Licensor")
-**Software:** `SkelLift` WebAssembly/WGSL Inference Engine, Demo UI, and Public Lightweight Model Weights (`KFW1`, `KDT1`) — **excluding** commercial-only weights (`v2.1 Commercial`, `K3D1 KineLift-3D`), which require a separate bilateral Evaluation Agreement or Commercial License.
+**Software:** `SkelLift` WebAssembly/WGSL Inference Engine, Demo UI, and Public Preview Model Weights (`KFW1`, `KDT1`, `K3D1`) — **excluding** commercial-only weights (`v2.1 Commercial`), which require a separate bilateral Evaluation Agreement or Commercial License.
 
 This Rider grants a **limited, temporary, non-exclusive, non-transferable, revocable, royalty-free** license to legal entities and commercial developers ("Evaluator") to supplement the **PolyForm Noncommercial License 1.0.0** (`LICENSE-NC.md`) solely for internal non-production evaluation.
 
@@ -23,8 +23,8 @@ Upon expiration of the 30-day Evaluation Period, Evaluator must immediately eith
 
 Continued commercial or internal business use after day 30 without a valid Commercial License constitutes unauthorized use and terminates this Rider.
 
-### 4. Commercial-Only Weights (`v2.1 Commercial`, `K3D1`)
-The high-accuracy commercial 2D model weights (`v2.1 Commercial`) and 3D lifter weights (`K3D1`) are **not** included in the public PolyForm Noncommercial distribution and are **not** covered by this Rider.
+### 4. Commercial-Only Weights (`v2.1 Commercial`)
+The high-accuracy commercial 2D model weights (`v2.1 Commercial`) are **not** included in the public PolyForm Noncommercial distribution and are **not** covered by this Rider.
 
 ### 5. No Warranty & Limitation of Liability
 THE SOFTWARE IS PROVIDED **"AS IS"** WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. TO THE MAXIMUM EXTENT PERMITTED BY LAW, LICENSOR'S AGGREGATE LIABILITY ARISING OUT OF THIS RIDER SHALL NOT EXCEED USD $0 (OR THE MINIMUM PERMITTED BY APPLICABLE LAW).
@@ -42,5 +42,5 @@ This Rider is governed by the laws of Japan, without regard to conflict-of-laws 
 2. **許可範囲**: 商用ライセンス購入検討のための**社内非本番環境**での動作確認・精度／速度ベンチマークのみ。
 3. **禁止事項**: **初日を含む全期間**での本番環境・顧客向け・有償パイロット利用、第三者への再配布／サブライセンス、医療診断・治療目的の利用、帰属表示の削除。
 4. **期間終了後**: 商用ライセンス契約を締結するか、商用評価目的のコピーを削除して利用を停止する。
-5. **非公開重み（`v2.1 Commercial` / `K3D1`）**: 本ライダーの対象外。
+5. **非公開重み（`v2.1 Commercial`）**: 本ライダーの対象外。
 6. **無保証・責任制限**: 現状有姿提供（AS IS）、責任上限 USD $0。

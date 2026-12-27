@@ -200,15 +200,23 @@ export function createRepCounter(initialMode = 'arm_raise') {
  */
 export function createSynthAudio() {
   let ctx = null;
+  let master = null;
+  let recDest = null;
   let muted = false;
   let lastAuraAt = 0;
 
   function ensure() {
-    if (muted) return null;
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       ctx = new AC();
+      master = ctx.createGain();
+      master.gain.value = muted ? 0 : 1;
+      master.connect(ctx.destination);
+      if (typeof ctx.createMediaStreamDestination === 'function') {
+        recDest = ctx.createMediaStreamDestination();
+        master.connect(recDest);
+      }
     }
     if (ctx.state === 'suspended') {
       ctx.resume().catch(() => {});
@@ -217,8 +225,9 @@ export function createSynthAudio() {
   }
 
   function tone(freq, dur, type = 'sine', gainVal = 0.08, endFreq = null) {
+    if (muted) return;
     const c = ensure();
-    if (!c) return;
+    if (!c || !master) return;
     const now = c.currentTime;
     const osc = c.createOscillator();
     const g = c.createGain();
@@ -230,7 +239,7 @@ export function createSynthAudio() {
     g.gain.setValueAtTime(0.0001, now);
     g.gain.exponentialRampToValueAtTime(gainVal, now + 0.012);
     g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-    osc.connect(g).connect(c.destination);
+    osc.connect(g).connect(master);
     osc.start(now);
     osc.stop(now + dur + 0.02);
   }
@@ -239,8 +248,14 @@ export function createSynthAudio() {
 
   return {
     unlock() { ensure(); },
-    setMuted(v) { muted = Boolean(v); },
+    setMuted(v) {
+      muted = Boolean(v);
+      if (master) master.gain.value = muted ? 0 : 1;
+    },
     isMuted() { return muted; },
+    getAudioStream() {
+      return recDest ? recDest.stream : null;
+    },
     playSlash(combo = 1) {
       const scale = Math.min(combo, 12);
       const base = 330 + scale * 32;
@@ -503,4 +518,163 @@ export function createShowcaseController({
       }
     },
   };
+}
+
+/**
+ * Draw a crisp, non-intrusive SkelLift brand watermark onto a canvas for shareable clips.
+ */
+export function drawWatermark(ctx, w, h, extraText = '') {
+  const fontSize = Math.max(12, Math.min(20, Math.round(w / 62)));
+  const label = extraText
+    ? `${extraText}  •  SkelLift WebGPU  •  caphtech.github.io/skellift`
+    : 'SkelLift WebGPU  •  100% Local  •  caphtech.github.io/skellift';
+  ctx.save();
+  ctx.font = `700 ${fontSize}px -apple-system, BlinkMacSystemFont, "Inter", sans-serif`;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'bottom';
+  const pad = Math.max(12, Math.round(w * 0.018));
+  const tw = ctx.measureText(label).width;
+  ctx.fillStyle = 'rgba(4, 8, 18, 0.56)';
+  ctx.fillRect(w - pad - tw - 16, h - pad - fontSize - 10, tw + 20, fontSize + 14);
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.92)';
+  ctx.fillText(label, w - pad - 6, h - pad - 3);
+  ctx.restore();
+}
+
+/**
+ * Pick the best supported MediaRecorder MIME type (MP4 on Safari, WebM/MP4 on Chrome).
+ */
+export function pickRecorderMimeType() {
+  if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
+    return '';
+  }
+  const candidates = [
+    'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+    'video/mp4',
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
+    'video/webm',
+  ];
+  for (const m of candidates) {
+    if (MediaRecorder.isTypeSupported(m)) return m;
+  }
+  return '';
+}
+
+/**
+ * Pure-browser canvas + Web Audio clip recorder with native Share / Download and X intent helper.
+ */
+export function createCanvasRecorder({ canvasEl, getAudioStream, fps = 30 }) {
+  let recorder = null;
+  let chunks = [];
+  let startMs = 0;
+  let activeMime = '';
+  let stopPromise = null;
+  let videoStream = null;
+
+  function isSupported() {
+    return Boolean(
+      typeof MediaRecorder !== 'undefined'
+      && canvasEl
+      && typeof canvasEl.captureStream === 'function',
+    );
+  }
+
+  function start() {
+    if (!isSupported() || recorder) return false;
+    activeMime = pickRecorderMimeType();
+    videoStream = canvasEl.captureStream(fps);
+    const tracks = [...videoStream.getVideoTracks()];
+    const audioStream = typeof getAudioStream === 'function' ? getAudioStream() : null;
+    if (audioStream) {
+      tracks.push(...audioStream.getAudioTracks());
+    }
+    const combined = new MediaStream(tracks);
+    chunks = [];
+    startMs = performance.now();
+    try {
+      recorder = activeMime
+        ? new MediaRecorder(combined, { mimeType: activeMime, videoBitsPerSecond: 4_000_000 })
+        : new MediaRecorder(combined);
+    } catch {
+      recorder = new MediaRecorder(combined);
+    }
+    activeMime = recorder.mimeType || activeMime || 'video/webm';
+    recorder.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+    };
+    recorder.start(200);
+    return true;
+  }
+
+  function stop() {
+    if (!recorder) return Promise.resolve(null);
+    if (stopPromise) return stopPromise;
+    const rec = recorder;
+    const durationSec = Math.max(0.1, (performance.now() - startMs) / 1000);
+    stopPromise = new Promise((resolve) => {
+      rec.onstop = () => {
+        const mimeType = activeMime || 'video/webm';
+        const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+        const blob = new Blob(chunks, { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        if (videoStream) {
+          videoStream.getTracks().forEach((t) => t.stop());
+          videoStream = null;
+        }
+        recorder = null;
+        stopPromise = null;
+        chunks = [];
+        resolve({ blob, url, mimeType, ext, durationSec });
+      };
+      rec.stop();
+    });
+    return stopPromise;
+  }
+
+  async function saveOrShare(rec, baseName = 'skellift_clip', shareText = '') {
+    if (!rec) return 'none';
+    const fileName = `${baseName}.${rec.ext}`;
+    if (typeof navigator !== 'undefined' && typeof File !== 'undefined' && navigator.canShare) {
+      try {
+        const file = new File([rec.blob], fileName, { type: rec.mimeType });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], text: shareText });
+          return 'shared';
+        }
+      } catch (err) {
+        if (err?.name === 'AbortError') return 'cancelled';
+      }
+    }
+    const a = document.createElement('a');
+    a.href = rec.url;
+    a.download = fileName;
+    a.click();
+    return 'downloaded';
+  }
+
+  return {
+    isSupported,
+    isRecording: () => Boolean(recorder),
+    start,
+    stop,
+    saveOrShare,
+  };
+}
+
+/**
+ * Build an X (Twitter) Web Intent URL for sharing scores or recorded clips.
+ */
+export function buildXIntentUrl({ text, url, hashtags = 'SkelLift,WebGPU' }) {
+  const params = new URLSearchParams();
+  if (text) params.set('text', text);
+  if (url) params.set('url', url);
+  if (hashtags) params.set('hashtags', hashtags);
+  return `https://twitter.com/intent/tweet?${params.toString()}`;
+}
+
+export function openXIntent(opts) {
+  const href = buildXIntentUrl(opts);
+  window.open(href, '_blank', 'noopener,noreferrer');
+  return href;
 }

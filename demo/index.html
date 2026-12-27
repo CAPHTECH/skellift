@@ -116,7 +116,7 @@
         <a href="#benchmarks">Benchmarks</a>
         <a href="#quickstart">Quickstart</a>
         <a href="#pricing">Pricing</a>
-        <a href="./studio.html">Live 2D Demo</a>
+        <a href="./studio.html">Live 2D+3D Studio</a>
         <a href="./sdk_demo.html">SDK Demo</a>
         <a href="./bench.html">Device Bench</a>
 </div>
@@ -140,9 +140,9 @@
       <p class="sub">Zero external assets, zero video upload. Every demo supports both live camera (Chrome &amp; iOS Safari WebGPU) and camera-free Demo Motion mode.</p>
       <div class="grid-4">
         <div class="card" style="border-color:rgba(34,211,238,0.45);background:linear-gradient(180deg,rgba(34,211,238,0.08),var(--surface));">
-          <div style="font-size:11px;font-weight:800;letter-spacing:0.1em;color:#22d3ee;margin-bottom:6px;">GAME</div>
+          <div style="font-size:11px;font-weight:800;letter-spacing:0.1em;color:#22d3ee;margin-bottom:6px;">GAME • RECORD &amp; SHARE</div>
           <h3>NEON SLASH</h3>
-          <p>60-second synthwave arcade game: slash glowing orbs with dual plasma wrist blades and dodge lasers. Works seated.</p>
+          <p>Play as a glowing privacy avatar in a 60s synthwave game — record clips with synth audio and post straight to X.</p>
           <a class="card-cta primary" href="./neon_slash.html">Launch Game</a>
         </div>
         <div class="card" style="border-color:rgba(129,140,248,0.45);background:linear-gradient(180deg,rgba(129,140,248,0.08),var(--surface));">
@@ -243,23 +243,24 @@
           </tbody>
         </table>
       </div>
-      <p class="note">* Internal benchmark-only <code>v2</code> weights (not distributed). Commercial <code>v2.1</code> shares the identical architecture and is currently training with official <code>pycocotools</code> evaluation on COCO val2017. ** <code>KineLift-3D</code> is subscriber-only (not included in the public preview). Combined FPS values are computed from summed average synthetic-tensor inference latencies; live Mac camera loop reported 5.55 ms rolling average / 160.4 FPS window rate. In the 60-second uncapped iPhone Air Safari soak test (3,383 consecutive frames, zero device losses), 0–30s sustained 61.0–61.7 FPS and throttled 50–60s stayed at 40.8 FPS (above 30 FPS real-time).</p>
+      <p class="note">* Internal benchmark-only <code>v2</code> weights (not distributed). Commercial <code>v2.1</code> shares the identical architecture and is currently training with official <code>pycocotools</code> evaluation on COCO val2017. ** <code>KineLift-3D</code> is now included in the public PolyForm Noncommercial preview (commercial production use requires a Commercial EULA). Combined FPS values are computed from summed average synthetic-tensor inference latencies; live Mac camera loop reported 5.55 ms rolling average / 160.4 FPS window rate. In the 60-second uncapped iPhone Air Safari soak test (3,383 consecutive frames, zero device losses), 0–30s sustained 61.0–61.7 FPS and throttled 50–60s stayed at 40.8 FPS (above 30 FPS real-time).</p>
     </section>
 
     <section id="quickstart">
-      <h2>5-Line Quickstart (Public Preview — 2D)</h2>
-      <p class="sub">Zero runtime dependencies in the MIT-licensed <code>sdk/index.js</code> wrapper. Download public preview weights (<code>kineflow_v1_static.kfw</code>, <code>kinedet_nano.kdet</code>) from GitHub Releases.</p>
+      <h2>5-Line Quickstart (Public Preview — 2D+3D)</h2>
+      <p class="sub">Zero runtime dependencies in the MIT-licensed <code>sdk/index.js</code> wrapper. Download public preview weights (<code>kineflow_v1_static.kfw</code>, <code>kinedet_nano.kdet</code>, <code>kinelift_3d.k3d</code>) from GitHub Releases.</p>
       <pre><code>import { createSkelLift } from './sdk/index.js';
 
 const skel = await createSkelLift({
   wasmModuleUrl: '/engine/pkg/skellift_webgpu.js',
   poseModelUrl: '/demo/kineflow_v1_static.kfw',   // public lightweight 2D
   detectorModelUrl: '/demo/kinedet_nano.kdet',      // public detector
+  lifter3dModelUrl: '/demo/kinelift_3d.k3d',        // public procedural 3D lifter
   filter: 'snappy', // automatic Safari canvas-rgba fallback built in
 });
 
-const { keypoints2d, gpuMs } = await skel.estimate(videoElement);
-// Subscriber-only 2D+3D: add lifter3dModelUrl: '/models/kinelift_3d.k3d' and v2.1 poseModelUrl.</code></pre>
+const { keypoints2d, keypoints3d, gpuMs } = await skel.estimate(videoElement);
+// Subscriber-only production 2D: swap poseModelUrl to licensed v2.1 Commercial weights.</code></pre>
     </section>
 
     <section id="pricing">
@@ -273,10 +274,10 @@ const { keypoints2d, gpuMs } = await skel.estimate(videoElement);
           <ul class="feat">
             <li>MIT TS/JS wrapper &amp; types</li>
             <li>WASM / WGSL engine</li>
-            <li>Public lightweight weights (2D)</li>
+            <li>Public preview weights (2D + 3D)</li>
             <li>Internal evaluation only; no production use at any time</li>
           </ul>
-          <a class="card-cta" href="./sdk_demo.html">Try Live 2D Demo</a>
+          <a class="card-cta" href="./sdk_demo.html">Try Live 2D+3D Demo</a>
         </div>
         <div class="card featured">
           <h3>Startup</h3>

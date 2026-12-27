@@ -61,13 +61,24 @@
       <option value="solar">Style: Solar Mech</option>
       <option value="constellation">Style: Neon Constellation</option>
     </select>
+    <button id="btnRec">● Record Clip</button>
     <button id="btnPip">Debug PiP: OFF</button>
+  </div>
+  <div id="recPanel" style="display:none;max-width:720px;margin:0 auto 10px;padding:12px 14px;background:rgba(11,19,36,0.94);border:1px solid rgba(56,189,248,0.4);border-radius:14px;text-align:center;">
+    <div style="font-size:12.5px;color:#38bdf8;font-weight:700;margin-bottom:8px;">Avatar clip ready — save &amp; attach to your X post!</div>
+    <video id="recPreview" controls playsinline loop muted style="position:static;right:auto;bottom:auto;transform:none;opacity:1;pointer-events:auto;width:100%;max-height:280px;border-radius:10px;background:#000;margin-bottom:10px;"></video>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+      <button id="btnSaveClip" class="primary">Save / Share Video</button>
+      <button id="btnPostX">Post to X</button>
+      <button id="btnCloseRec">Close</button>
+    </div>
   </div>
   <div id="status">Idle — renders an articulated avatar purely from 17 keypoints without displaying camera video.</div>
   <footer>Privacy-first avatar showcase for video calls, education, and web creators. No video is uploaded.</footer>
 
   <script type="module">
-    import { createShowcaseController, COCO_SKELETON_EDGES } from './showcase_common.js';
+    import { createShowcaseController, createCanvasRecorder, drawWatermark, openXIntent } from './showcase_common.js';
+    import { AVATAR_STYLES, drawHoloFloor, drawGlowAvatar } from './avatar_renderer.js';
 
     const video = document.getElementById('video');
     const canvas = document.getElementById('avatarCanvas');
@@ -77,13 +88,13 @@
     const statusEl = document.getElementById('status');
     const selStyle = document.getElementById('selStyle');
     const btnPip = document.getElementById('btnPip');
+    const btnRec = document.getElementById('btnRec');
+    const recPanel = document.getElementById('recPanel');
+    const recPreview = document.getElementById('recPreview');
 
-    const STYLES = {
-      cyber: { primary: '#38bdf8', secondary: '#2dd4bf', core: '#e0f2fe', grid: 'rgba(56,189,248,0.18)' },
-      solar: { primary: '#fb923c', secondary: '#fde047', core: '#fff7ed', grid: 'rgba(251,146,60,0.18)' },
-      constellation: { primary: '#c084fc', secondary: '#f472b6', core: '#fdf4ff', grid: 'rgba(192,132,252,0.18)' },
-    };
-
+    const recorder = createCanvasRecorder({ canvasEl: canvas, fps: 30 });
+    let lastClip = null;
+    let lastFps = 0;
     let styleKey = 'cyber';
     let showPip = false;
     let lastKpts = null;
@@ -97,176 +108,35 @@
     window.addEventListener('resize', resize);
     resize();
 
-    function drawFloor(w, h, col, t) {
-      const fy = h * 0.84;
-      ctx.save();
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 1;
-      for (let i = -8; i <= 8; i++) {
-        ctx.beginPath();
-        ctx.moveTo(w * 0.5 + i * w * 0.04, fy);
-        ctx.lineTo(w * 0.5 + i * w * 0.14, h);
-        ctx.stroke();
-      }
-      for (let r = 0; r < 6; r++) {
-        const p = ((r / 6) + (t * 0.12) % (1 / 6));
-        const y = fy + (h - fy) * p * p;
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(w, y);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    function drawLimb(ax, ay, bx, by, wStart, wEnd, col, glowCol) {
-      const dx = bx - ax, dy = by - ay;
-      const len = Math.hypot(dx, dy);
-      if (len < 2) return;
-      const nx = -dy / len, ny = dx / len;
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = col;
-      ctx.shadowColor = glowCol;
-      ctx.shadowBlur = 18;
-      ctx.beginPath();
-      ctx.moveTo(ax + nx * wStart, ay + ny * wStart);
-      ctx.lineTo(bx + nx * wEnd, by + ny * wEnd);
-      ctx.lineTo(bx - nx * wEnd, by - ny * wEnd);
-      ctx.lineTo(ax - nx * wStart, ay - ny * wStart);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-
-    function drawAvatar(k, w, h, st, t, alpha = 1, reflect = false) {
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      if (reflect) {
-        ctx.translate(0, h * 1.72);
-        ctx.scale(1, -0.35);
-      }
-
-      const pt = (i) => (k[i] && k[i].score >= 0.22 ? { x: k[i].x * w, y: k[i].y * h } : null);
-      const nose = pt(0), lEar = pt(3), rEar = pt(4);
-      const lSh = pt(5), rSh = pt(6), lEl = pt(7), rEl = pt(8), lWr = pt(9), rWr = pt(10);
-      const lHip = pt(11), rHip = pt(12), lKn = pt(13), rKn = pt(14), lAn = pt(15), rAn = pt(16);
-      const scale = Math.min(w, h) / 700;
-
-      if (styleKey === 'constellation') {
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.strokeStyle = st.primary;
-        ctx.lineWidth = 3 * scale;
-        ctx.shadowColor = st.secondary;
-        ctx.shadowBlur = 14;
-        ctx.beginPath();
-        for (const [a, b] of COCO_SKELETON_EDGES) {
-          const pa = pt(a), pb = pt(b);
-          if (!pa || !pb) continue;
-          ctx.moveTo(pa.x, pa.y);
-          ctx.lineTo(pb.x, pb.y);
-        }
-        ctx.stroke();
-        for (let i = 0; i < 17; i++) {
-          const p = pt(i);
-          if (!p) continue;
-          ctx.fillStyle = st.core;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, (i === 0 ? 11 : 6) * scale, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      } else {
-        // Torso polygon + pulsing core
-        if (lSh && rSh && lHip && rHip) {
-          ctx.save();
-          ctx.globalCompositeOperation = 'lighter';
-          const grad = ctx.createLinearGradient(lSh.x, lSh.y, lHip.x, lHip.y);
-          grad.addColorStop(0, st.primary);
-          grad.addColorStop(1, st.secondary);
-          ctx.fillStyle = grad;
-          ctx.globalAlpha = alpha * 0.48;
-          ctx.beginPath();
-          ctx.moveTo(lSh.x, lSh.y);
-          ctx.lineTo(rSh.x, rSh.y);
-          ctx.lineTo(rHip.x, rHip.y);
-          ctx.lineTo(lHip.x, lHip.y);
-          ctx.closePath();
-          ctx.fill();
-          ctx.globalAlpha = alpha * 0.95;
-          ctx.strokeStyle = st.core;
-          ctx.lineWidth = 2 * scale;
-          ctx.stroke();
-
-          const cx = (lSh.x + rSh.x + lHip.x + rHip.x) * 0.25;
-          const cy = (lSh.y + rSh.y + lHip.y + rHip.y) * 0.25;
-          const pulse = 1 + Math.sin(t * 4) * 0.14;
-          const cg = ctx.createRadialGradient(cx, cy, 2, cx, cy, 28 * scale * pulse);
-          cg.addColorStop(0, '#ffffff');
-          cg.addColorStop(0.4, st.secondary);
-          cg.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.fillStyle = cg;
-          ctx.beginPath();
-          ctx.arc(cx, cy, 28 * scale * pulse, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-        }
-
-        // Articulated limbs
-        const pairs = [
-          [lSh, lEl, 15, 11], [lEl, lWr, 11, 7],
-          [rSh, rEl, 15, 11], [rEl, rWr, 11, 7],
-          [lHip, lKn, 19, 13], [lKn, lAn, 13, 9],
-          [rHip, rKn, 19, 13], [rKn, rAn, 13, 9],
-        ];
-        for (const [a, b, ws, we] of pairs) {
-          if (a && b) drawLimb(a.x, a.y, b.x, b.y, ws * scale, we * scale, st.primary, st.secondary);
-        }
-        // Joint rings
-        for (const p of [lSh, rSh, lEl, rEl, lWr, rWr, lHip, rHip, lKn, rKn, lAn, rAn]) {
-          if (!p) continue;
-          ctx.fillStyle = st.core;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, 5.5 * scale, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-
-      // Stylized visor head
-      if (nose) {
-        const earW = (lEar && rEar) ? Math.hypot(rEar.x - lEar.x, rEar.y - lEar.y) : 82 * scale;
-        const hr = Math.max(24 * scale, earW * 0.56);
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.strokeStyle = st.primary;
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
-        ctx.shadowColor = st.secondary;
-        ctx.shadowBlur = 22;
-        ctx.lineWidth = 3 * scale;
-        ctx.beginPath();
-        ctx.arc(nose.x, nose.y - hr * 0.1, hr, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        // Blinking visor eyes
-        const blink = Math.sin(t * 0.8) > 0.985 ? 0.12 : 1;
-        ctx.fillStyle = st.core;
-        ctx.fillRect(nose.x - hr * 0.56, nose.y - hr * 0.2, hr * 1.12, hr * 0.26 * blink);
-        ctx.restore();
-      }
-      ctx.restore();
-    }
-
     function render(now) {
       const w = canvas.width, h = canvas.height;
       const t = now * 0.001;
-      const st = STYLES[styleKey];
-      ctx.clearRect(0, 0, w, h);
-      drawFloor(w, h, st.grid, t);
+      const st = AVATAR_STYLES[styleKey] || AVATAR_STYLES.cyber;
+      const bg = ctx.createRadialGradient(w * 0.5, h * 0.35, 10, w * 0.5, h * 0.5, Math.max(w, h) * 0.75);
+      bg.addColorStop(0, '#112244');
+      bg.addColorStop(0.65, '#050a18');
+      bg.addColorStop(1, '#02040a');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+      drawHoloFloor(ctx, w, h, st.grid, t);
       if (lastKpts) {
-        drawAvatar(lastKpts, w, h, st, t, 0.22, true);
-        drawAvatar(lastKpts, w, h, st, t, 1.0, false);
+        drawGlowAvatar(ctx, lastKpts, w, h, styleKey, t, { alpha: 0.22, reflect: true });
+        drawGlowAvatar(ctx, lastKpts, w, h, styleKey, t, { alpha: 1.0, reflect: false });
       }
+      drawWatermark(ctx, w, h, recorder.isRecording() ? 'REC' : '204 B/frame');
       requestAnimationFrame(render);
+    }
+
+    async function finishRec() {
+      const rec = await recorder.stop();
+      btnRec.textContent = '● Record Clip';
+      btnRec.classList.remove('primary');
+      if (rec) {
+        if (lastClip?.url) URL.revokeObjectURL(lastClip.url);
+        lastClip = rec;
+        recPreview.src = rec.url;
+        recPanel.style.display = 'block';
+      }
     }
 
     const ctrl = createShowcaseController({
@@ -274,6 +144,7 @@
       filter: 'balanced',
       onFrame(f) {
         lastKpts = f.keypoints;
+        lastFps = f.fps;
         perfEl.textContent = f.gpuMs > 0 ? `${f.fps} FPS | ${f.gpuMs.toFixed(1)} ms GPU` : `${f.fps} FPS`;
       },
       onStatus(msg) { statusEl.textContent = msg; },
@@ -281,13 +152,39 @@
 
     document.getElementById('btnCam').onclick = () => ctrl.startCamera();
     document.getElementById('btnDemo').onclick = () => ctrl.startDemo();
-    document.getElementById('btnStop').onclick = () => { ctrl.stop(); lastKpts = null; };
+    document.getElementById('btnStop').onclick = () => { if (recorder.isRecording()) finishRec(); ctrl.stop(); lastKpts = null; };
     selStyle.onchange = () => { styleKey = selStyle.value; };
     btnPip.onclick = () => {
       showPip = !showPip;
       video.style.opacity = showPip ? '0.85' : '0';
       btnPip.textContent = showPip ? 'Debug PiP: ON' : 'Debug PiP: OFF';
     };
+    btnRec.onclick = async () => {
+      if (!recorder.isSupported()) {
+        statusEl.textContent = 'MediaRecorder is not supported in this browser.';
+        return;
+      }
+      if (recorder.isRecording()) {
+        await finishRec();
+      } else {
+        recPanel.style.display = 'none';
+        if (recorder.start()) {
+          btnRec.textContent = '■ Stop Rec';
+          btnRec.classList.add('primary');
+        }
+      }
+    };
+    document.getElementById('btnSaveClip').onclick = async () => {
+      await recorder.saveOrShare(lastClip, 'skellift_privacy_avatar', 'Zero-video hologram avatar driven purely by 204 B/frame keypoints in WebGPU! #SkelLift #WebGPU');
+    };
+    document.getElementById('btnPostX').onclick = () => {
+      openXIntent({
+        text: `Zero-video hologram avatar running locally in the browser at ${lastFps} FPS — 204 B/frame keypoints instead of raw video!`,
+        url: 'https://caphtech.github.io/skellift/demo/privacy_avatar.html',
+        hashtags: 'SkelLift,WebGPU',
+      });
+    };
+    document.getElementById('btnCloseRec').onclick = () => { recPanel.style.display = 'none'; };
     requestAnimationFrame(render);
   </script>
 </body>
